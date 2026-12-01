@@ -7,7 +7,7 @@ import type { CodingAgentKnowledgeQueryOperations } from "./contracts.js";
 
 export const CODING_AGENT_KNOWLEDGE_LIST_TAGS_TOOL_DESCRIPTION = `List every tag that exists in the knowledge base, each with the number of wiki pages carrying it (orphaned pages excluded), sorted by page count.
 
-Use this to discover the available tag vocabulary before calling kb_filter_by_tags — it keeps your tag filters grounded in tags that actually exist instead of guessing. Takes no arguments.`;
+Use this to discover the available tag vocabulary before calling kb_filter_by_tags — it keeps your tag filters grounded in tags that actually exist instead of guessing. For a contents inventory or a document title lookup, use kb_filter_by_tags with no tag constraints. No tags does not mean no pages or imported files exist.`;
 
 export const CodingAgentKnowledgeListTagsToolInputSchema = Type.Object({
 	description: ToolCallDescriptionSchema,

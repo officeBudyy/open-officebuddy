@@ -21,9 +21,11 @@ export interface SettingsMenuModel {
 	/** 云服务（登录/订阅）是否编入本构建；lite 下隐藏账户区段。 */
 	cloudEnabled: boolean;
 	subscriptionTierName?: string;
+	creditBalance: number | null;
 	themeOptions: SettingsMenuThemeOption[];
 	user: {
 		avatar?: string | null;
+		email?: string | null;
 		nickname?: string | null;
 		username?: string | null;
 	} | null;

@@ -30,7 +30,8 @@ export function isCodingAgentKnowledgeToolEnabled(
 ): boolean {
 	if (!knowledgeAvailable) return false;
 	return (
-		(base.mode === "scope" && base.scope === "kb-processing") ||
+		(base.mode === "scope" &&
+			(base.scope === "kb-processing" || base.scope === "conversation" || base.scope === "project")) ||
 		context.input?.context?.some(({ type }) => type === "knowledge_mode_instruction") === true ||
 		isKnowledgeModeRequest(context.request?.payload)
 	);

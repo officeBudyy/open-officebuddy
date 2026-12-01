@@ -11,6 +11,13 @@ export function SettingsMenuAccountSection({ model }: SettingsMenuAccountSection
 	return (
 		<ThemeSettingsMenuAccountSection
 			loggedIn={Boolean(model.user)}
+			displayName={model.user?.nickname || model.user?.username || ""}
+			avatarUrl={model.user?.avatar || undefined}
+			email={model.user?.email || undefined}
+			planLabel={model.subscriptionTierName ? t("sidebar.plan") : undefined}
+			planName={model.subscriptionTierName}
+			balanceLabel={t("sidebar.creditBalance")}
+			balanceText={model.creditBalance === null ? t("sidebar.balanceUnavailable") : new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 }).format(model.creditBalance)}
 			loginLabel={t("sidebar.login")}
 			logoutLabel={t("sidebar.logout")}
 			onLogin={model.actions.login}

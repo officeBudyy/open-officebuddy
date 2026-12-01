@@ -857,6 +857,9 @@
     "fiveHourQuota": "5h quota",
     "logout": "Sign out",
     "login": "Sign in",
+    "plan": "Plan",
+    "creditBalance": "Credit balance",
+    "balanceUnavailable": "Unavailable",
     "settings": "Settings"
   },
   "themeMode": "Theme mode",

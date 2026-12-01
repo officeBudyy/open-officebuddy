@@ -51,7 +51,7 @@ export function initializeProductAnalytics(): void {
 	syncContext();
 }
 
-export function setProductAnalyticsUser(userId: number | null): void {
+export function setProductAnalyticsUser(userId: string | number | null): void {
 	if (!telemetryEnabled) return;
 	const nextUserId = userId === null ? undefined : `user:${userId}`;
 	if (nextUserId === currentUserId) return;

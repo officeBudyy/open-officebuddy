@@ -13,6 +13,8 @@ export const CODING_AGENT_KNOWLEDGE_FILTER_BY_TAGS_TOOL_DESCRIPTION = `Filter kn
 
 The three clauses combine with AND. An omitted/empty clause adds no constraint; an empty query returns all live pages. Orphaned pages are excluded. Returns each matched page's id, absolute file path, title and summary so you can drill down. Pass the absolute path directly to the read tool. If you don't know which tags exist, call kb_list_available_tags first.
 
+Use this tool when the user asks what is in the local knowledge base or asks to find an imported document. For an inventory, omit all/any/none to list every live page, including untagged pages. For a document name, inspect titles and summaries from that inventory rather than assuming the name is a tag. An empty wiki result does not prove no source files were imported: files may still be pending or have failed processing. Use the Desktop CLI action discovery to inspect the knowledge base source directory and processing status before reporting that an imported file is missing; do not guess filesystem paths.
+
 This is a convenience shortcut for multi-dimensional retrieval, NOT the only path. You can also navigate the curated maps under indexes/, or progressively explore the wiki/ tree (read pages, follow [[page-id]] links, grep full text).`;
 
 export const CodingAgentKnowledgeFilterByTagsToolInputSchema = Type.Object({

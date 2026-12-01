@@ -220,7 +220,7 @@ export async function removeTeamMember(token: string, teamId: number, userId: nu
 // ─── User ───
 
 export interface UserInfo {
-	id: number;
+	id: string | number;
 	username: string;
 	nickname: string;
 	phone?: string;
@@ -228,6 +228,18 @@ export interface UserInfo {
 	avatar: string;
 	is_active: boolean;
 	created_at: string;
+}
+
+interface EnterpriseUserInfo {
+	user_id: string;
+	display_name: string;
+	email?: string | null;
+	avatar_url?: string | null;
+}
+
+export interface CreditSummary {
+	balance: number;
+	default_model_id: string;
 }
 
 /** 主动注销 refresh token（登出时调用，失败不阻塞本地清理） */
@@ -255,9 +267,26 @@ export async function fetchOAuthURL(provider: string): Promise<string> {
 }
 
 export async function fetchCurrentUser(token: string): Promise<UserInfo> {
-	return request<UserInfo>("/users/me", {
+	const { deploy_mode: deployMode } = await fetchServerInfo();
+	if (deployMode === "personal") {
+		return request<UserInfo>("/users/me", { headers: authHeaders(token) });
+	}
+	const user = await request<EnterpriseUserInfo>("/me", {
 		headers: authHeaders(token),
 	});
+	return {
+		id: user.user_id,
+		username: user.email?.split("@")[0] || user.display_name || user.user_id,
+		nickname: user.display_name || "",
+		email: user.email || undefined,
+		avatar: user.avatar_url || "",
+		is_active: true,
+		created_at: "",
+	};
+}
+
+export async function fetchCredits(token: string): Promise<CreditSummary> {
+	return request<CreditSummary>("/credits/me", { headers: authHeaders(token) });
 }
 
 export async function updateProfile(

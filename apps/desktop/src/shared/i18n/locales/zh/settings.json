@@ -857,6 +857,9 @@
     "fiveHourQuota": "5 小时额度",
     "logout": "退出登录",
     "login": "登录",
+    "plan": "套餐",
+    "creditBalance": "积分余额",
+    "balanceUnavailable": "暂不可用",
     "settings": "设置"
   },
   "themeMode": "主题模式",

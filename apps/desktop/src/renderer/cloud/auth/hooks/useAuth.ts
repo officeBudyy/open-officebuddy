@@ -1,4 +1,4 @@
-import { fetchCurrentUser, onTokenRefreshed, onUnauthorized } from "@shared/lib/api";
+import { fetchCredits, fetchCurrentUser, onTokenRefreshed, onUnauthorized } from "@shared/lib/api";
 import { cancelProactiveRefresh, scheduleProactiveRefresh } from "@shared/lib/token-scheduler";
 import {
 	authTokenAtom,
@@ -8,18 +8,20 @@ import {
 	sseClientAtom,
 	sseConnectionStateAtom,
 } from "@shared/store/atoms";
-import { cloudLogoutAtom, subscriptionStatusAtom } from "@shared/store/auth-atoms";
+import { cloudLogoutAtom, creditBalanceAtom, subscriptionStatusAtom } from "@shared/store/auth-atoms";
 import { modelCatalog } from "@shared/store/model-catalog";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { useEffect, useRef } from "react";
 import { setProductAnalyticsUser } from "../../../telemetry/product-analytics";
 
 export function useAuth() {
 	const [token, setToken] = useAtom(authTokenAtom);
 	const [user, setUser] = useAtom(authUserAtom);
+	const store = useStore();
 	const setLoginOpen = useSetAtom(loginPopoverOpenAtom);
 	const setRemoteProviders = useSetAtom(remoteProvidersAtom);
 	const setSubscriptionStatus = useSetAtom(subscriptionStatusAtom);
+	const setCreditBalance = useSetAtom(creditBalanceAtom);
 	const sseClient = useAtomValue(sseClientAtom);
 	const setSseState = useSetAtom(sseConnectionStateAtom);
 
@@ -50,7 +52,9 @@ export function useAuth() {
 	useEffect(() => {
 		if (token && !user) {
 			void fetchCurrentUser(token)
-				.then((u) => setUser(u))
+				.then((u) => {
+					if (store.get(authTokenAtom) === token) setUser(u);
+				})
 				.catch((err) => {
 					// 不要在这里登出：明确的 401（token 失效/撤销）已由 request() 内部
 					// notifyUnauthorized → onUnauthorized 监听器统一处理登出。
@@ -58,7 +62,7 @@ export function useAuth() {
 					console.warn("[useAuth] fetchCurrentUser on mount failed (transient, keep session):", err);
 				});
 		}
-	}, [token, user, setUser]);
+	}, [token, user, setUser, store]);
 
 	// Listen for 401 responses (refresh 已失败) - auto logout
 	useEffect(() => {
@@ -106,18 +110,21 @@ export function useAuth() {
 			setLoginOpen(false);
 			void window.astravia.settings.setServerToken(data.token);
 			void fetchCurrentUser(data.token)
-				.then((u) => setUser(u))
+				.then((u) => {
+					if (store.get(authTokenAtom) === data.token) setUser(u);
+				})
 				.catch(console.error);
 			// 远程模型拉取由下面的 token effect 统一负责
 		});
 		return cleanup;
-	}, [setToken, setUser, setLoginOpen]);
+	}, [setToken, setUser, setLoginOpen, store]);
 
 	// 登录态变化时刷新远程模型列表与套餐状态；登出时清空。
 	useEffect(() => {
 		if (!token) {
 			modelCatalog.reset();
 			setRemoteProviders({});
+			setCreditBalance(null);
 			// 登出：重置内存态为 null，读 atom 时回退到 localStorage 缓存(保留上次已知)。
 			setSubscriptionStatus(null);
 			return;
@@ -126,6 +133,12 @@ export function useAuth() {
 		// 401 时主进程返回 {}，会无条件覆盖旧的远程 providers，
 		// 否则 ModelSelector 仍会展示已失效的线上模型。
 		void modelCatalog.revalidate({ force: true, sources: ["remote"] });
+		let active = true;
+		void fetchCredits(token)
+			.then((credits) => {
+				if (active) setCreditBalance(credits.balance);
+			})
+			.catch((error) => console.warn("[useAuth] fetchCredits failed:", error));
 		void window.astravia.subscription
 			.getStatus()
 			.then((result) => {
@@ -133,7 +146,10 @@ export function useAuth() {
 				if (result.status) setSubscriptionStatus(result.status);
 			})
 			.catch(console.error);
-	}, [token, setRemoteProviders, setSubscriptionStatus]);
+		return () => {
+			active = false;
+		};
+	}, [token, setRemoteProviders, setSubscriptionStatus, setCreditBalance]);
 
 	// SSE: connect when token is available, disconnect on logout
 	useEffect(() => {

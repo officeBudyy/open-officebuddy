@@ -5,7 +5,7 @@ import { remoteProvidersAtom } from "./model-catalog-atoms";
 import { sseClientAtom } from "./sse-atoms";
 
 export interface AuthUser {
-	id: number;
+	id: string | number;
 	username: string;
 	nickname: string;
 	phone?: string;
@@ -19,6 +19,7 @@ localStorage.removeItem("astravia-refresh-token");
 
 export const authTokenAtom = atom<string | null>(null);
 export const authUserAtom = atom<AuthUser | null>(null);
+export const creditBalanceAtom = atom<number | null>(null);
 export const loginPopoverOpenAtom = atom<boolean>(false);
 
 /**
@@ -40,6 +41,7 @@ export const cloudLogoutAtom = atom(null, (get, set) => {
 		.finally(() => window.astravia.settings.setServerRefreshToken(undefined));
 	set(authTokenAtom, null);
 	set(authUserAtom, null);
+	set(creditBalanceAtom, null);
 	void window.astravia.settings.setServerToken(undefined);
 	set(remoteProvidersAtom, {});
 	get(sseClientAtom).disconnect();

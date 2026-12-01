@@ -21,7 +21,7 @@ vi.mock("@shared/lib/sse-client", () => ({
 	createSSEClient: () => sse,
 }));
 
-import { authTokenAtom, authUserAtom, cloudLogoutAtom, remoteProvidersAtom } from "./auth-atoms";
+import { authTokenAtom, authUserAtom, cloudLogoutAtom, creditBalanceAtom, remoteProvidersAtom } from "./auth-atoms";
 
 describe("cloudLogoutAtom", () => {
 	beforeEach(() => {
@@ -48,12 +48,14 @@ describe("cloudLogoutAtom", () => {
 			avatar: "",
 		});
 		store.set(remoteProvidersAtom, { astravia: {} });
+		store.set(creditBalanceAtom, 100);
 
 		store.set(cloudLogoutAtom);
 
 		expect(store.get(authTokenAtom)).toBeNull();
 		expect(store.get(authUserAtom)).toBeNull();
 		expect(store.get(remoteProvidersAtom)).toEqual({});
+		expect(store.get(creditBalanceAtom)).toBeNull();
 		expect(sse.disconnect).toHaveBeenCalledOnce();
 		expect(window.astravia.settings.setServerToken).toHaveBeenCalledWith(undefined);
 

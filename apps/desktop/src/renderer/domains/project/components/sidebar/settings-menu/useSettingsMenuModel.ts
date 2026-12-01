@@ -1,10 +1,11 @@
 import { cloudEnabled } from "@shared/components/cloud-slots";
 import { useImOnline } from "@shared/hooks/useImOnline";
 import { useThemeActions } from "@shared/hooks/useTheme";
-import { authUserAtom, loginPopoverOpenAtom, type ThemeMode, themeModeAtom } from "@shared/store/atoms";
-import { cloudLogoutAtom, subscriptionStatusAtom } from "@shared/store/auth-atoms";
+import { fetchCredits } from "@shared/lib/api";
+import { authTokenAtom, authUserAtom, loginPopoverOpenAtom, type ThemeMode, themeModeAtom } from "@shared/store/atoms";
+import { cloudLogoutAtom, creditBalanceAtom, subscriptionStatusAtom } from "@shared/store/auth-atoms";
 import { useNavigate } from "@tanstack/react-router";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom, useStore } from "jotai";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { SettingsMenuModel, SettingsMenuThemeOption } from "./types";
@@ -21,6 +22,7 @@ export function useSettingsMenuModel(open: boolean, setOpen: (open: boolean) => 
 	const user = useAtomValue(authUserAtom);
 	const logout = useSetAtom(cloudLogoutAtom);
 	const subscription = useAtomValue(subscriptionStatusAtom);
+	const creditBalance = useAtomValue(creditBalanceAtom);
 	const clawOnline = useImOnline();
 
 	const goEnabled = subscription.go_enabled;
@@ -37,6 +39,7 @@ export function useSettingsMenuModel(open: boolean, setOpen: (open: boolean) => 
 
 	return {
 		cloudEnabled,
+		creditBalance,
 		fiveHourRemainingPercent,
 		fiveHourResetAt: fiveHourWindow?.reset_at,
 		goBadgeColor: subscription.badge_color,
@@ -75,9 +78,19 @@ export function useSettingsMenuModel(open: boolean, setOpen: (open: boolean) => 
 
 export function useRefreshBillingOnOpen(): (open: boolean, userPresent: boolean) => void {
 	const setSubscriptionStatus = useSetAtom(subscriptionStatusAtom);
+	const setCreditBalance = useSetAtom(creditBalanceAtom);
+	const token = useAtomValue(authTokenAtom);
+	const store = useStore();
 
 	return (open: boolean, userPresent: boolean): void => {
 		if (!open || !userPresent) return;
+		if (token) {
+			void fetchCredits(token)
+				.then((credits) => {
+					if (store.get(authTokenAtom) === token) setCreditBalance(credits.balance);
+				})
+				.catch((error) => console.warn("[settings] fetchCredits failed:", error));
+		}
 		void window.astravia.subscription
 			.getStatus()
 			.then((result) => {

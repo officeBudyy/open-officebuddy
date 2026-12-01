@@ -72,6 +72,16 @@ describe("Coding Agent Tool Activation Policy", () => {
 		expect(isCodingAgentKnowledgeToolEnabled({ mode: "scope", scope: "cli" }, callContext, true)).toBe(true);
 	});
 
+	it.each(["conversation", "project"] as const)("enables local Knowledge in ordinary %s turns", (scope) => {
+		const result = resolveCodingAgentToolActivation(
+			{ mode: "scope", scope },
+			context(),
+			availability({ knowledgeAvailable: true }),
+		);
+		expect(result.mode === "scope" && result.capabilities?.has("knowledge")).toBe(true);
+		expect(isCodingAgentKnowledgeToolEnabled({ mode: "scope", scope }, context(), true)).toBe(true);
+	});
+
 	it("does not enable Knowledge for unrelated context", () => {
 		expect(
 			isCodingAgentKnowledgeToolEnabled({ mode: "scope", scope: "cli" }, context({ type: "unrelated" }), true),
