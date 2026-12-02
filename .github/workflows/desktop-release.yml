@@ -108,16 +108,23 @@ jobs:
           INPUT_RELEASE_TARGET: ${{ github.event.inputs.edition == 'enterprise-test' && 'r2' || 'github' }}
           INPUT_SERVER_URL: ${{ vars.ASTRAVIA_SERVER_URL }}
           INPUT_SITE_URL: ${{ vars.ASTRAVIA_SITE_URL }}
-          INPUT_UPDATE_URL: ${{ vars.ASTRAVIA_UPDATE_URL }}
+          INPUT_UPDATE_URL: ${{ github.event.inputs.edition == 'enterprise-test' && vars.ASTRAVIA_UPDATE_URL_STABLE || vars.ASTRAVIA_UPDATE_URL }}
           INPUT_SPEECH_INPUT: ${{ github.event.inputs.speech_input }}
           INPUT_TENANT: ${{ github.event.inputs.tenant }}
           VAR_CLOUD_ENABLED: "false"
           VAR_MARKETPLACE_REPOSITORY: ${{ vars.ASTRAVIA_OPEN_MARKETPLACE_REPOSITORY }}
           VAR_MARKETPLACE_REF: ${{ vars.ASTRAVIA_OPEN_MARKETPLACE_REF }}
+          VAR_R2_BUCKET: ${{ vars.ASTRAVIA_R2_BUCKET }}
+          VAR_R2_PREFIX: ${{ vars.ASTRAVIA_R2_PREFIX }}
+          VAR_R2_PREFIX_STABLE: ${{ vars.ASTRAVIA_R2_PREFIX_STABLE }}
+          VAR_R2_PREFIX_TEST: ${{ vars.ASTRAVIA_R2_PREFIX_TEST }}
           VAR_RELEASE_CHANNEL: default
           VAR_RELEASE_TARGET: github
           VAR_SPEECH_INPUT: ${{ vars.ASTRAVIA_SPEECH_INPUT_ENABLED }}
           VAR_TENANT: ${{ vars.ASTRAVIA_TENANT }}
+          VAR_UPDATE_URL: ${{ vars.ASTRAVIA_UPDATE_URL }}
+          VAR_UPDATE_URL_STABLE: ${{ vars.ASTRAVIA_UPDATE_URL_STABLE }}
+          VAR_UPDATE_URL_TEST: ${{ vars.ASTRAVIA_UPDATE_URL_TEST }}
         run: node scripts/release/resolve-desktop-release-config.mjs --github-output >> "${GITHUB_OUTPUT}"
 
       - name: Resolve release version
