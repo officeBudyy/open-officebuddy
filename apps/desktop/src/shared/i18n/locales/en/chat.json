@@ -264,6 +264,14 @@
 		"paste": "Paste",
 		"copyPath": "Copy path",
 		"copyName": "Copy name",
+		"share": "Share",
+		"sendLink": "Send link",
+		"sendLinkHint": "Upload and copy a signed link (up to 20 MB)",
+		"shareRemoteUnsupported": "Remote files cannot be shared",
+		"shareDirectoryUnsupported": "Only files can be shared, not folders",
+		"shareSuccessTitle": "Share link copied",
+		"shareSuccessMessage": "The signed link is on your clipboard, ready to send",
+		"shareFailedTitle": "Share failed",
 		"rename": "Rename",
 		"delete": "Delete",
 		"confirmDeleteTitle": "Confirm delete",
@@ -368,6 +376,47 @@
 	"bashTerminalCard": {
 		"copyCommand": "Copy command",
 		"metaDescription": "Local metadata, UI only, not sent to the model"
+	},
+	"resultPanel": {
+		"title": "Results",
+		"views": {
+			"artifacts": "Task artifacts",
+			"workspace": "Workspace files",
+			"changes": "Changes"
+		},
+		"kind": {
+			"all": "All types",
+			"document": "Documents",
+			"spreadsheet": "Spreadsheets",
+			"presentation": "Slides",
+			"image": "Images",
+			"text": "Text",
+			"other": "Other"
+		},
+		"status": {
+			"running": "Running",
+			"done": "Done",
+			"failed": "Failed"
+		},
+		"change": {
+			"added": "Added",
+			"modified": "Modified"
+		},
+		"searchPlaceholder": "Search file name or path",
+		"changesSummary": "Added {{added}}, modified {{modified}} in this task",
+		"empty": {
+			"artifacts": "No files were produced by this task yet",
+			"workspace": "No matching files",
+			"changes": "No file changes in this task"
+		},
+		"noWorkspace": "This session has no workspace attached",
+		"loading": "Reading files…",
+		"loadError": "Failed to read workspace files",
+		"missingFile": "The file you were viewing is no longer part of this task",
+		"close": "Close results panel",
+		"backToChat": "Back to conversation",
+		"toggleOpen": "Open results panel",
+		"toggleClosed": "Close results panel"
 	},
 	"bottomPanel": {
 		"tablist": "Bottom panel tabs",

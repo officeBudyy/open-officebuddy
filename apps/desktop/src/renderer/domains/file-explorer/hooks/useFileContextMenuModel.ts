@@ -4,8 +4,9 @@ import type { FileExplorerEntryKind } from "@preload/fs-types";
 import { isMac } from "@shared/lib/platform";
 import { pathDirname } from "@shared/lib/utils";
 import { type FsEntry, pluginFileExplorerContextMenuActionsAtom, renamingPathAtom } from "@shared/store/atoms";
+import { showToast } from "@shared/store/toast-atoms";
 import { useAtomValue, useSetAtom } from "jotai";
-import { createElement, useCallback, useMemo } from "react";
+import { createElement, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getPluginFileExplorerWorkspaceRoots } from "../../plugins/runtime/plugin-file-explorer-host";
 import { PluginInlineI18nBoundary, usePluginTextResolver } from "../../plugins/runtime/plugin-i18n";
@@ -30,6 +31,7 @@ export function useFileContextMenuModel(input: {
 	const { entry, isRoot, targetEntries, canPaste, onClose } = input;
 	const singleTarget = targetEntries.length === 1 ? (targetEntries[0] ?? entry) : entry;
 	const canRename = !isRoot && targetEntries.length === 1;
+	const [shareBusy, setShareBusy] = useState(false);
 
 	const onOpenInFolder = useCallback(() => {
 		const target = isRoot ? entry : singleTarget;
@@ -82,6 +84,37 @@ export function useFileContextMenuModel(input: {
 		[entry, input, isRoot, onClose],
 	);
 
+	const shareDisabledReason = isSshProjectUri(singleTarget.path)
+		? t("fileExplorer.shareRemoteUnsupported")
+		: singleTarget.isDirectory
+			? t("fileExplorer.shareDirectoryUnsupported")
+			: undefined;
+
+	const onSendLink = useCallback(async () => {
+		if (shareDisabledReason || shareBusy) return;
+		setShareBusy(true);
+		onClose();
+		try {
+			const result = await window.astravia.share.createLink(singleTarget.path);
+			await navigator.clipboard.writeText(result.url);
+			showToast({
+				variant: "success",
+				title: t("fileExplorer.shareSuccessTitle"),
+				message: t("fileExplorer.shareSuccessMessage"),
+				durationMs: 6000,
+			});
+		} catch (error) {
+			showToast({
+				variant: "error",
+				title: t("fileExplorer.shareFailedTitle"),
+				message: error instanceof Error ? error.message : String(error),
+				durationMs: 6000,
+			});
+		} finally {
+			setShareBusy(false);
+		}
+	}, [onClose, shareBusy, shareDisabledReason, singleTarget.path, t]);
+
 	const resolvedPluginActions = useMemo(
 		() =>
 			isRoot
@@ -122,6 +155,9 @@ export function useFileContextMenuModel(input: {
 			copyName: t("fileExplorer.copyName"),
 			rename: t("fileExplorer.rename"),
 			delete: t("fileExplorer.delete"),
+			share: t("fileExplorer.share"),
+			sendLink: t("fileExplorer.sendLink"),
+			sendLinkHint: t("fileExplorer.sendLinkHint"),
 		},
 		onClose,
 		onCreateFile: () => handleCreate("file"),
@@ -138,6 +174,9 @@ export function useFileContextMenuModel(input: {
 		canRename,
 		// 远端文件在这台电脑上没有对应的位置，系统文件管理器无从显示。
 		canOpenInFolder: !isSshProjectUri(entry.path),
+		onSendLink: isRoot ? undefined : () => void onSendLink(),
+		shareDisabledReason,
+		shareBusy,
 		pluginActions: resolvedPluginActions,
 	};
 }

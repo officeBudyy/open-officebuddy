@@ -14,7 +14,7 @@ export function createCodingAgentModelCallBudget(
 	functions: CodingAgentRuntimeCompositionOptions["sessionExtensionFunctions"],
 ) {
 	return {
-		thresholds: [20, 40],
+		thresholds: [],
 		async resolveMaxModelCalls({
 			input,
 			messages = [],

@@ -264,6 +264,14 @@
 		"paste": "粘贴",
 		"copyPath": "复制路径",
 		"copyName": "复制名称",
+		"share": "分享",
+		"sendLink": "发送链接",
+		"sendLinkHint": "上传到云端并复制签名链接（20 MB 以内）",
+		"shareRemoteUnsupported": "远程文件无法分享",
+		"shareDirectoryUnsupported": "只能分享文件，不能分享文件夹",
+		"shareSuccessTitle": "分享链接已复制",
+		"shareSuccessMessage": "签名链接已复制到剪贴板，可直接发送给好友",
+		"shareFailedTitle": "分享失败",
 		"rename": "重命名",
 		"delete": "删除",
 		"confirmDeleteTitle": "确认删除",
@@ -368,6 +376,47 @@
 	"bashTerminalCard": {
 		"copyCommand": "复制命令",
 		"metaDescription": "本地元数据，仅 UI 展示，不发送给大模型"
+	},
+	"resultPanel": {
+		"title": "结果区",
+		"views": {
+			"artifacts": "本任务产物",
+			"workspace": "工作区文件",
+			"changes": "本次变更"
+		},
+		"kind": {
+			"all": "全部类型",
+			"document": "文档",
+			"spreadsheet": "表格",
+			"presentation": "演示",
+			"image": "图片",
+			"text": "文本",
+			"other": "其他"
+		},
+		"status": {
+			"running": "生成中",
+			"done": "已完成",
+			"failed": "失败"
+		},
+		"change": {
+			"added": "新增",
+			"modified": "修改"
+		},
+		"searchPlaceholder": "搜索文件名或路径",
+		"changesSummary": "本次新增 {{added}} 个、修改 {{modified}} 个文件",
+		"empty": {
+			"artifacts": "本次任务还没有产出文件",
+			"workspace": "没有匹配的文件",
+			"changes": "本次任务没有文件变更"
+		},
+		"noWorkspace": "当前会话还没有绑定工作区",
+		"loading": "正在读取文件…",
+		"loadError": "读取工作区文件失败",
+		"missingFile": "上次查看的文件已不在本任务产物中",
+		"close": "关闭结果区",
+		"backToChat": "返回对话",
+		"toggleOpen": "打开结果区",
+		"toggleClosed": "关闭结果区"
 	},
 	"bottomPanel": {
 		"tablist": "底部面板标签",

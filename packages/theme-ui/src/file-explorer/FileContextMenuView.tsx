@@ -11,6 +11,9 @@ export interface FileContextMenuViewLabels {
 	copyName: string;
 	rename: string;
 	delete: string;
+	share?: string;
+	sendLink?: string;
+	sendLinkHint?: string;
 }
 
 export interface FileContextMenuViewProps {
@@ -36,6 +39,11 @@ export interface FileContextMenuViewProps {
 	 * there is nothing for the system file manager to show. Defaults to true.
 	 */
 	canOpenInFolder?: boolean;
+	/** Share entry (forward-arrow style) with a nested "send link" action. */
+	onSendLink?: () => void;
+	shareDisabledReason?: string;
+	/** Rendered on the share submenu button while uploading. */
+	shareBusy?: boolean;
 	pluginActions?: readonly FileContextMenuPluginAction[];
 }
 
@@ -78,10 +86,15 @@ export function FileContextMenuView({
 	showEntryActions,
 	canPaste,
 	canRename,
+	onSendLink,
+	shareDisabledReason,
+	shareBusy = false,
 	pluginActions = [],
 }: FileContextMenuViewProps): JSX.Element {
 	const menuRef = useRef<HTMLDivElement>(null);
 	const [position, setPosition] = useState({ left: x, top: y });
+	const [shareOpen, setShareOpen] = useState(false);
+	const shareAvailable = Boolean(onSendLink) && showEntryActions;
 
 	// 光标贴近面板右/下边缘时，菜单按原始坐标铺开会伸出窗口外被裁掉，
 	// 这里量完实际尺寸再朝内翻转，保证整份菜单始终落在视口内。
@@ -96,7 +109,7 @@ export function FileContextMenuView({
 			top: clampToViewport(y, height, window.innerHeight),
 		};
 		setPosition((prev) => (prev.left === next.left && prev.top === next.top ? prev : next));
-	}, [x, y, showEntryActions, canPaste, canRename, canOpenInFolder, pluginActions.length]);
+	}, [x, y, showEntryActions, canPaste, canRename, canOpenInFolder, shareAvailable, shareOpen, pluginActions.length]);
 
 	useEffect(() => {
 		function handleClick(e: MouseEvent) {
@@ -195,6 +208,48 @@ export function FileContextMenuView({
 							<span className="icon-[solar--text-linear] h-3.5 w-3.5" />
 							{labels.copyName}
 						</button>
+					</>
+				) : null}
+				{shareAvailable ? (
+					<>
+						<div className="mx-1.5 my-1 h-px bg-border" />
+						<button
+							type="button"
+							onClick={() => setShareOpen((open) => !open)}
+							className="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-[12px] font-medium text-foreground transition-colors hover:bg-accent"
+							data-testid="file-context-share"
+						>
+							<span className="icon-[solar--share-linear] h-3.5 w-3.5" />
+							<span className="flex-1 text-left">{labels.share ?? "Share"}</span>
+							<span className="icon-[solar--alt-arrow-right-linear] h-3 w-3 text-muted-foreground" />
+						</button>
+						{shareOpen ? (
+							<div
+								className="ml-3 mt-1 rounded-md border border-border bg-muted/60 p-1"
+								data-testid="file-context-share-panel"
+							>
+								<button
+									type="button"
+									disabled={shareBusy || Boolean(shareDisabledReason)}
+									onClick={() => {
+										setShareOpen(false);
+										onSendLink?.();
+									}}
+									className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
+									data-testid="file-context-send-link"
+								>
+									<span className="icon-[solar--link-linear] mt-0.5 h-3.5 w-3.5 shrink-0" />
+									<span className="min-w-0">
+										<span className="block text-[12px] font-medium text-foreground">
+											{labels.sendLink ?? "Send link"}
+										</span>
+										<span className="block text-[11px] leading-tight text-muted-foreground">
+											{shareDisabledReason ?? labels.sendLinkHint ?? "Upload and copy a signed link"}
+										</span>
+									</span>
+								</button>
+							</div>
+						) : null}
 					</>
 				) : null}
 				{pluginActions.length > 0 || showEntryActions ? <div className="mx-1.5 my-1 h-px bg-border" /> : null}

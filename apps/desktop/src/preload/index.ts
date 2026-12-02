@@ -26,6 +26,7 @@ import { createRuntimeConfigurationApi } from "./apis/runtime-configuration.js";
 import { createSchedulerApi } from "./apis/scheduler.js";
 import { createSessionApi } from "./apis/session.js";
 import { createSessionPinsApi } from "./apis/session-pins.js";
+import { createShareApi } from "./apis/share.js";
 import { createSkillhubApi } from "./apis/skillhub.js";
 import { createSpeechInputApi } from "./apis/speech-input.js";
 import { createSshApi } from "./apis/ssh.js";
@@ -67,6 +68,7 @@ const rawApi: Omit<DesktopApi, "hostAccess"> = {
 	...createPetApi(ipcRenderer),
 	...createConversationTagsApi(ipcRenderer),
 	...createSessionPinsApi(ipcRenderer),
+	...createShareApi(ipcRenderer),
 	...createProjectApi(ipcRenderer),
 	...createSshApi(ipcRenderer),
 	...createTerminalApi(ipcRenderer),

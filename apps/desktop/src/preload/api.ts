@@ -32,6 +32,7 @@ import type { DesktopRuntimeConfigurationApi } from "./api-types/runtime-configu
 import type { DesktopSchedulerApi } from "./api-types/scheduler.js";
 import type { DesktopSessionApi } from "./api-types/session.js";
 import type { DesktopSessionPinsApi } from "./api-types/session-pins.js";
+import type { DesktopShareApi } from "./api-types/share.js";
 import type { DesktopSkillhubApi } from "./api-types/skillhub.js";
 import type { DesktopSkillsApi } from "./api-types/skills.js";
 import type { DesktopSpeechInputApi } from "./api-types/speech-input.js";
@@ -82,6 +83,7 @@ export type * from "./api-types/runtime-configuration.js";
 export type * from "./api-types/scheduler.js";
 export type * from "./api-types/session.js";
 export type * from "./api-types/shared.js";
+export type * from "./api-types/share.js";
 export type * from "./api-types/skillhub.js";
 export type * from "./api-types/skills.js";
 export type * from "./api-types/speech-input.js";
@@ -151,6 +153,7 @@ export interface DesktopApi {
 	pet: DesktopPetApi;
 	conversationTags: DesktopConversationTagsApi;
 	sessionPins: DesktopSessionPinsApi;
+	share: DesktopShareApi;
 	quickPanel: DesktopQuickPanelApi;
 	runtimeConfiguration: DesktopRuntimeConfigurationApi;
 	appshot: DesktopAppshotApi;

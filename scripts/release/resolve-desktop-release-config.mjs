@@ -158,6 +158,11 @@ export function resolveDesktopReleaseConfig(request = {}) {
 	if (cloudEnabled === "true" && !serverUrl) {
 		throw new Error("ASTRAVIA_SERVER_URL is required when ASTRAVIA_CLOUD_ENABLED=true");
 	}
+	// A default-channel R2 run is build-only. Allow that internal test package to omit an
+	// updater feed; stable/test publication still requires a configured generic feed.
+	const updateProvider = releaseTarget === "r2"
+		? (updateUrl || channel !== "default" ? "generic" : "none")
+		: "github";
 
 	return {
 		buildVersion,
@@ -174,7 +179,7 @@ export function resolveDesktopReleaseConfig(request = {}) {
 		siteUrl,
 		speechInput,
 		tenant,
-		updateProvider: releaseTarget === "r2" ? "generic" : "github",
+		updateProvider,
 		updateUrl,
 	};
 }

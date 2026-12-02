@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FileContextMenuView, type FileContextMenuViewProps } from "@astravia-org/theme-ui/file-explorer";
 
@@ -45,5 +45,34 @@ describe("FileContextMenuView", () => {
 		expect(screen.queryByText("Show in Finder")).toBeNull();
 		expect(screen.queryByText("Rename")).not.toBeNull();
 		expect(screen.queryByText("New file")).not.toBeNull();
+	});
+});
+
+describe("FileContextMenuView share", () => {
+	it("toggles the nested send-link action from the share row", () => {
+		render(
+			<FileContextMenuView
+				{...props}
+				labels={{ ...props.labels, share: "Share", sendLink: "Send link", sendLinkHint: "Upload" }}
+				onSendLink={noop}
+			/>,
+		);
+		expect(screen.queryByText("Send link")).toBeNull();
+		fireEvent.click(screen.getByText("Share"));
+		expect(screen.queryByText("Send link")).not.toBeNull();
+		expect(screen.queryByText("Upload")).not.toBeNull();
+	});
+
+	it("shows the disabled reason instead of uploading a directory", () => {
+		render(
+			<FileContextMenuView
+				{...props}
+				labels={{ ...props.labels, share: "Share", sendLink: "Send link", sendLinkHint: "Upload" }}
+				onSendLink={noop}
+				shareDisabledReason="Directories cannot be shared"
+			/>,
+		);
+		fireEvent.click(screen.getByText("Share"));
+		expect(screen.queryByText("Directories cannot be shared")).not.toBeNull();
 	});
 });

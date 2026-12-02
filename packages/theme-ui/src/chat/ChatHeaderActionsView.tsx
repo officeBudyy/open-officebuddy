@@ -123,10 +123,38 @@ export function ChatHeaderTerminalAction({
 	);
 }
 
+/**
+ * 结果区开关。与活动面板区分：结果区回答「这个任务产出了什么」，活动面板回答「还有什么工具」。
+ */
+export function ChatHeaderResultPanelAction({
+	onClick,
+	open,
+	title,
+}: {
+	readonly onClick: () => void;
+	readonly open: boolean;
+	readonly title: string;
+}): JSX.Element {
+	return (
+		<Button
+			size="icon-xs"
+			variant="ghost"
+			title={title}
+			aria-label={title}
+			aria-pressed={open}
+			onClick={onClick}
+			className={open ? "bg-accent text-foreground" : ""}
+		>
+			<span className="icon-[solar--widget-4-linear] text-[14px]" />
+		</Button>
+	);
+}
+
 export const ChatHeaderActions = {
 	Export: ChatHeaderExportAction,
 	Pin: ChatHeaderPinAction,
 	Panel: ChatHeaderPanelAction,
 	BottomPanel: ChatHeaderBottomPanelAction,
 	Terminal: ChatHeaderTerminalAction,
+	ResultPanel: ChatHeaderResultPanelAction,
 } as const;

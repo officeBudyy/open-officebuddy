@@ -24,6 +24,12 @@ export interface DefaultChatViewProps {
 		readonly onFinished: () => void;
 		readonly participants?: readonly ConversationParticipantViewModel[];
 	};
+	/** 结果区（本任务产物/工作区文件/变更/预览）节点；不传 = 该宿主不提供结果区。 */
+	readonly resultPanel?: ReactNode;
+	/** 结果区是否可见（开合由宿主持有并持久化）。 */
+	readonly resultVisible?: boolean;
+	/** 窄屏时结果区取代对话列，避免三列互挤。 */
+	readonly resultNarrow?: boolean;
 	readonly activity?: {
 		readonly enablePluginTabs?: boolean;
 		readonly enabledBuiltinTabs?: readonly ActivityTabId[];
@@ -81,6 +87,9 @@ export function DefaultChatView({
 	rootClassName,
 	exportState,
 	activity,
+	resultPanel,
+	resultVisible = false,
+	resultNarrow = false,
 }: DefaultChatViewProps): JSX.Element {
 	return (
 		<PerfSendProfiler id="ChatView(total)">
@@ -94,21 +103,29 @@ export function DefaultChatView({
 					/>
 				) : null}
 				<div className="flex min-h-0 flex-1 gap-2 overflow-visible">
-					{/*
-					 * 用 clip + clip-margin 代替 overflow-hidden：活动面板收起时底部面板要铺到
-					 * 窗口边缘，右边得越过这一行的 gap-2 再加 AppFrame 的 p-2（共 16px），
-					 * 而消息流本身仍然需要被裁住。
-					 */}
-					<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip [overflow-clip-margin:16px]">
-						{subHeader}
-						{children}
-						{/*
-						 * 底部面板住在消息列内部，宽度跟着消息列走、不伸到活动面板下方：
-						 * 活动面板是与消息流并列的一列，横穿它的底边会把两列看成一块。
-						 */}
-						<BottomPanelHost scope={workSurface} />
-					</div>
-					<ActivityColumn workspace={workspace} activity={activity} />
+					{resultPanel !== undefined && resultVisible && resultNarrow ? (
+						// 窄屏：结果区取代对话列（页签式二选一），避免三列互挤溢出。
+						<div className="flex min-h-0 min-w-0 flex-1 flex-col">{resultPanel}</div>
+					) : (
+						<>
+							{/*
+							 * 用 clip + clip-margin 代替 overflow-hidden：活动面板收起时底部面板要铺到
+							 * 窗口边缘，右边得越过这一行的 gap-2 再加 AppFrame 的 p-2（共 16px），
+							 * 而消息流本身仍然需要被裁住。
+							 */}
+							<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip [overflow-clip-margin:16px]">
+								{subHeader}
+								{children}
+								{/*
+								 * 底部面板住在消息列内部，宽度跟着消息列走、不伸到活动面板下方：
+								 * 活动面板是与消息流并列的一列，横穿它的底边会把两列看成一块。
+								 */}
+								<BottomPanelHost scope={workSurface} />
+							</div>
+							{resultPanel}
+							<ActivityColumn workspace={workspace} activity={activity} />
+						</>
+					)}
 				</div>
 			</div>
 		</PerfSendProfiler>

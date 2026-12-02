@@ -17,6 +17,10 @@ import { SandboxGrantsBadge } from "./SandboxGrantsBadge";
 import { OpenWorkspaceWithAppButton } from "@domains/file-explorer/components/OpenWorkspaceWithAppButton";
 import { ChatHeaderNewSessionButton } from "./chat-view/ChatHeaderNewSessionButton";
 import { DefaultChatView, ChatComposer } from "./chat-view/DefaultChatView";
+import { RESULT_PANEL_NARROW_BREAKPOINT } from "@domains/result-panel/constants";
+import { useResultPanelOpen } from "@domains/result-panel/hooks/useResultPanelOpen";
+import { ResultPanel } from "@domains/result-panel/components/ResultPanel";
+import { useNarrowScreen } from "@shared/hooks/useNarrowScreen";
 import { SessionConversation } from "../session-conversation/SessionConversation";
 import { DefaultInputBarConnector } from "./input-bar/DefaultInputBarConnector";
 import type { ChatViewProps } from "./chat-view/types";
@@ -50,6 +54,8 @@ export function ChatView(props: ChatViewProps): JSX.Element {
 	const participants = useBoundAgentParticipants();
 	const runtimeIds = useActiveSessionRuntimeIds();
 	const pin = useWindowPinAction();
+	const [resultOpen, setResultOpen] = useResultPanelOpen();
+	const resultNarrow = useNarrowScreen(RESULT_PANEL_NARROW_BREAKPOINT);
 	const terminal = useOpenTerminal(model.workSurface);
 	const bottomPanel = useBottomPanelToggle(model.workSurface);
 	const setHeaderRightSlot = useSetAtom(pageHeaderRightSlotAtom);
@@ -100,6 +106,11 @@ export function ChatView(props: ChatViewProps): JSX.Element {
 					open={bottomPanel.open}
 					onClick={bottomPanel.toggle}
 				/>
+				<ChatHeaderActions.ResultPanel
+					title={resultOpen ? t("resultPanel.toggleClosed") : t("resultPanel.toggleOpen")}
+					open={resultOpen}
+					onClick={() => setResultOpen(!resultOpen)}
+				/>
 				<ChatHeaderActions.Panel
 					title={model.header.panelTitle}
 					open={model.header.panelOpen}
@@ -107,7 +118,7 @@ export function ChatView(props: ChatViewProps): JSX.Element {
 				/>
 			</>
 		),
-		[actions, bottomPanel, model.cwd, model.header, pin, runtimeIds, t, terminal, workspace.id],
+		[actions, bottomPanel, model.header, pin, resultOpen, setResultOpen, t, terminal, workspace.id],
 	);
 	const onAbort = useCallback(() => {
 		void props.onAbort();
@@ -134,6 +145,19 @@ export function ChatView(props: ChatViewProps): JSX.Element {
 			workspace={workspace}
 			workSurface={model.workSurface}
 			rootClassName={model.rootClassName}
+			resultVisible={resultOpen}
+			resultNarrow={resultNarrow}
+			resultPanel={
+				resultOpen ? (
+					<ResultPanel
+						messages={model.messages}
+						cwd={model.cwd}
+						workspaceId={workspace.id}
+						narrow={resultNarrow}
+						onClose={() => setResultOpen(false)}
+					/>
+				) : undefined
+			}
 			exportState={
 				model.exporting
 					? { title: model.exportTitle, participants, onFinished: actions.finishExport }

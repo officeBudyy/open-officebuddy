@@ -43,6 +43,7 @@ describe("Desktop release workflow contracts", () => {
 			"build",
 			"publish-update-metadata",
 			"publish-r2",
+			"publish-r2-update-feed",
 			"publish-website",
 			"deploy-website",
 			"prune-r2",
@@ -171,8 +172,16 @@ describe("Desktop release workflow contracts", () => {
 		expect(r2.with.retention_group).toBe("desktop-app");
 		expect(r2.secrets).toBe("inherit");
 
+		const commercialFeed = jobs["publish-r2-update-feed"];
+		expect(commercialFeed.needs).toEqual(["prepare", "build", "publish-r2"]);
+		expect(commercialFeed.if).toContain("release_target == 'r2'");
+		expect(JSON.stringify(commercialFeed)).toContain("merge-mac-update-metadata.mjs");
+		expect(JSON.stringify(commercialFeed)).toContain("publish-update-artifacts-r2.mjs");
+		expect(commercialFeed.environment).toBe("desktop-test");
+
 		const website = jobs["publish-website"];
-		expect(website.needs).toEqual(["prepare", "publish-r2"]);
+		expect(website.needs).toEqual(["prepare", "publish-r2", "publish-r2-update-feed"]);
+		expect(website.if).toContain("publish-r2-update-feed");
 		expect(JSON.stringify(website)).toContain("bump-website-version.mjs");
 		const websiteCheckout = website.steps.find((step) => step.uses === "actions/checkout@v4");
 		expect(websiteCheckout.with.ref).toBe("$" + "{{ github.event.repository.default_branch }}");
@@ -199,14 +208,28 @@ describe("Desktop release workflow contracts", () => {
 
 		expect(jobs.promote).toBeUndefined();
 		expect(workflow).not.toContain("./.github/workflows/desktop-promote.yml");
-		const inputs = parse(workflow).on.workflow_dispatch.inputs;
-		expect(inputs.release_target).toBeUndefined();
+			const inputs = parse(workflow).on.workflow_dispatch.inputs;
+			expect(inputs.edition.type).toBe("choice");
+			expect(inputs.edition.options).toEqual(["open-source", "enterprise-test"]);
+			expect(inputs.edition.default).toBe("open-source");
+			expect(inputs.release_target).toBeUndefined();
 		expect(inputs.r2_prefix).toBeUndefined();
 		expect(inputs.auto_promote).toBeUndefined();
 		expect(inputs.cloud_enabled).toBeUndefined();
 		expect(inputs.server_url).toBeUndefined();
 		expect(inputs.site_url).toBeUndefined();
 		expect(inputs.update_url).toBeUndefined();
+		expect(jobs.prepare.environment).toContain("desktop-test");
+		expect(jobs.prepare.environment).toContain("desktop-production");
+		expect(jobs.build.environment).toContain("desktop-test");
+		expect(jobs.build.environment).toContain("desktop-production");
+		const summary = jobs.prepare.steps.find((step) => step.name === "Write resolved config to the job summary");
+		expect(summary.if).toContain("github.event.inputs.edition != 'enterprise-test'");
+		const buildCommand = jobs.build.steps.find((step) => step.name === "Build updater artifacts");
+		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("'test'");
+		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("'production'");
+		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("edition == 'enterprise-test'");
+		expect(workflow).toContain("github.event.inputs.edition == 'enterprise-test' && github.event.inputs.channel == 'default' && 'stable'");
 		expect(jobs["publish-update-metadata"].uses).toBe("./.github/workflows/desktop-publish-update-metadata.yml");
 		const r2Workflow = parse(
 			readFileSync(join(import.meta.dirname, "../../.github/workflows/upload-release-to-r2.yml"), "utf8"),
@@ -360,7 +383,7 @@ describe("Desktop release workflow contracts", () => {
 		expect(inputs.build_version).toBeUndefined();
 		expect(workflow).toContain("should-publish: $" + "{{ steps.config.outputs.should_publish }}");
 		expect(workflow).toContain("needs.prepare.outputs.should-publish == 'true'");
-		expect(workflow).toContain("environment: desktop-production");
+		expect(jobs.prepare.environment).toContain("desktop-production");
 		expect(workflow).toContain("OUTPUT_BUILD_VERSION");
 		expect(workflow).toContain("REQUIRE_RELEASE_SIGNATURE");
 		expect(workflow).toContain("needs.prepare.outputs.should-publish == 'true'");

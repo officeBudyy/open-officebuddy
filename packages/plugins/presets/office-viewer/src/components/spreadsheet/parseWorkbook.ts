@@ -46,16 +46,20 @@ function parseCells(worksheet: XLSX.WorkSheet, merges: SheetMerge[]): Map<string
 	return cells;
 }
 
-function formatCellValue(cell: XLSX.CellObject): string {
-	if (typeof cell.w === "string") return cell.w;
+export function formatCellValue(cell: XLSX.CellObject): string {
+	// 公式单元格没有缓存结果时，SheetJS 给 t:"z" + v:0（无 w）。这可能是真实值，
+	// 但显示成 "0" 更常见的情况是生成方（openpyxl 等）没算过公式——宁可留空，
+	// 把公式放进 tooltip，也不能给用户一个假数据。
+	if (typeof cell.f === "string" && cell.f.length > 0 && cell.t === "z") return "";
 	if (cell.t === "d" && cell.v instanceof Date) return cell.v.toLocaleDateString();
 	if (cell.v == null) return "";
 	return String(cell.v);
 }
 
-function createCellTitle(cell: XLSX.CellObject, value: string): string {
+export function createCellTitle(cell: XLSX.CellObject, value: string): string {
 	if (typeof cell.f === "string" && cell.f.length > 0) {
-		return `${value}\n=${cell.f}`;
+		// 无缓存值的公式单元格：值区留空，tooltip 只显示公式本体。
+		return value.length === 0 ? `=${cell.f}` : `${value}\n=${cell.f}`;
 	}
 	return value;
 }

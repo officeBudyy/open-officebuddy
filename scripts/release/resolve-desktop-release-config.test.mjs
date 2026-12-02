@@ -150,6 +150,24 @@ describe("resolveDesktopReleaseConfig", () => {
 		).toMatchObject({ shouldPublish: false });
 	});
 
+	it("allows a build-only commercial R2 test package without an updater feed", () => {
+		const config = resolveDesktopReleaseConfig({
+			eventName: "workflow_dispatch",
+			inputs: { channel: "default", cloud_enabled: "true", release_target: "r2" },
+			vars: { ASTRAVIA_SERVER_URL: "http://180.76.237.7:8080/api/v1" },
+		});
+		expect(config).toMatchObject({
+			cloudEnabled: "true",
+			releaseTarget: "r2",
+			shouldPublish: false,
+			serverUrl: "http://180.76.237.7:8080/api/v1",
+			updateProvider: "none",
+			updateUrl: "",
+		});
+		expect(toGithubEnv(config)).toContain("ASTRAVIA_UPDATE_PROVIDER=none");
+		expect(toGithubEnv(config)).not.toContain("ASTRAVIA_UPDATE_URL=");
+	});
+
 	it("prefers dedicated test vars over last-segment rewrite", () => {
 		const config = resolveDesktopReleaseConfig({
 			eventName: "workflow_dispatch",

@@ -16,6 +16,7 @@ import { consumeOAuthCallback, reopenOAuthLogin, startOAuthLogin } from "./auth/
 import { setLoopbackCallbackHandler } from "./auth/oauth-loopback.js";
 import { fetchRemoteProviders, registerCloudAuthIpc, tryRefreshAccessToken } from "./auth-session.js";
 import { requestAstraviaGateway } from "./gateway.js";
+import { createShareLink } from "./share-upload.js";
 
 export interface CloudMainHandle {
 	/**
@@ -50,6 +51,11 @@ export function startCloudMain(options: StartCloudMainOptions): CloudMainHandle 
 
 	const teardownAuthIpc = registerCloudAuthIpc();
 
+	// 文件分享：复制签名链接的动作由渲染层完成，token 只在主进程用于上传。
+	ipcMain.handle("astravia:share:create-link", (_event, filePath: unknown) =>
+		createShareLink(typeof filePath === "string" ? filePath : ""),
+	);
+
 	// 宿主功能（模型探测回退 / 网关能力 / 市场安装鉴权）经 bridge 使用云服务，
 	// 不直接 import cloud 内部实现。
 	setCloudBridge({
@@ -78,6 +84,7 @@ export function startCloudMain(options: StartCloudMainOptions): CloudMainHandle 
 			teardownAuthIpc();
 			ipcMain.removeHandler("astravia:auth:start-oauth");
 			ipcMain.removeHandler("astravia:auth:reopen-oauth");
+			ipcMain.removeHandler("astravia:share:create-link");
 		},
 	};
 }
