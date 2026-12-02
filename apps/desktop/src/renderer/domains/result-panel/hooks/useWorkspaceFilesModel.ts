@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
 import type { FsFileRef } from "@preload/fs-types";
+import { useEffect, useMemo, useState } from "react";
 import { classifyFileKind } from "../artifact-projection";
 import type { ResultFileKind, ResultFileKindFilter, ResultWorkspaceFile } from "../types";
 

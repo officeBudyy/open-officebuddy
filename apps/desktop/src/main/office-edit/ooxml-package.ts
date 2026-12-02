@@ -58,11 +58,7 @@ export function decodeXmlText(xml: string): string {
 }
 
 export function encodeXmlText(text: string): string {
-	return text
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;");
+	return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 /** 列号（1 基）→ 字母：3 → "C"。 */

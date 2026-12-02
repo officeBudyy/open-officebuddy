@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
 import type { ToolCallBlock } from "@shared/conversation";
 import type { ChatConversationItem } from "@shared/store/chat-atoms";
+import { describe, expect, it } from "vitest";
 import { classifyFileKind, deriveSessionArtifacts, resolveProjectionPath } from "./artifact-projection";
 
 function toolCall(overrides: Partial<ToolCallBlock> & Pick<ToolCallBlock, "toolName" | "args">): ToolCallBlock {

@@ -1,19 +1,14 @@
-import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { mkdir } from "node:fs/promises";
-import { assertFilesystemPathWithinProject } from "../filesystem/filesystem-service.js";
-import {
-	PatchApplicationError,
-	applyDocxParagraphPatch,
-	applyXlsxCellsPatch,
-} from "./ooxml-patch";
-import { readDocxFacts, readXlsxFacts } from "./ooxml-facts";
 import {
 	checkWorkbookSafeToWrite,
 	type DocumentEditProposal,
 	type SelectionContext,
 } from "../../shared/office-edit/contract";
+import { assertFilesystemPathWithinProject } from "../filesystem/filesystem-service.js";
+import { readDocxFacts, readXlsxFacts } from "./ooxml-facts";
+import { applyDocxParagraphPatch, applyXlsxCellsPatch, PatchApplicationError } from "./ooxml-patch";
 
 /** 与可编辑文本一致的上限：Office 文档不做大文件编辑场景。 */
 const MAX_OFFICE_EDIT_SIZE = 32 * 1024 * 1024;
@@ -32,7 +27,11 @@ export async function readOfficeFileFingerprint(filePath: string): Promise<Finge
 	if (!stats.isFile()) throw new Error("NOT_A_FILE");
 	if (stats.size > MAX_OFFICE_EDIT_SIZE) throw new Error("FILE_TOO_LARGE");
 	const buffer = await readFile(resolved);
-	return { revision: createHash("sha256").update(buffer).digest("hex"), size: buffer.byteLength, modifiedAt: stats.mtimeMs };
+	return {
+		revision: createHash("sha256").update(buffer).digest("hex"),
+		size: buffer.byteLength,
+		modifiedAt: stats.mtimeMs,
+	};
 }
 
 export interface SelectionFacts {
@@ -49,14 +48,15 @@ export interface SelectionFacts {
  * 打开选区上下文时读取文件事实：格式安全检查 + 版本指纹。
  * 渲染层据此决定是否提供「AI 编辑」入口。
  */
-export async function readOfficeSelectionFacts(
-	filePath: string,
-	format: "xlsx" | "docx",
-): Promise<SelectionFacts> {
+export async function readOfficeSelectionFacts(filePath: string, format: "xlsx" | "docx"): Promise<SelectionFacts> {
 	const fingerprint = await readOfficeFileFingerprint(filePath);
 	const buffer = await readFile(resolve(filePath));
 	const AdmZip = (await import("adm-zip")).default;
-	const pkg = { entries: new AdmZip(buffer).getEntries().map((entry) => ({ entryName: entry.entryName, getData: () => entry.getData() })) };
+	const pkg = {
+		entries: new AdmZip(buffer)
+			.getEntries()
+			.map((entry) => ({ entryName: entry.entryName, getData: () => entry.getData() })),
+	};
 	if (format === "xlsx") {
 		const facts = readXlsxFacts(pkg);
 		const blocked = checkWorkbookSafeToWrite(facts);

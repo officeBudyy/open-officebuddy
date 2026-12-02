@@ -3,10 +3,10 @@ import {
 	checkWorkbookSafeToWrite,
 	parseCellAddress,
 	parseRange,
+	type SelectionContext,
 	summarizePatch,
 	validateDocxParagraphProposal,
 	validateXlsxCellsProposal,
-	type SelectionContext,
 } from "./contract";
 
 const XLSX_CONTEXT: SelectionContext = {
@@ -89,7 +89,11 @@ describe("validateXlsxCellsProposal", () => {
 
 	it("rejects value and formula together", () => {
 		expect(
-			validateXlsxCellsProposal(xlsxProposal([{ address: "C3", value: 1, formula: "SUM(B2:B3)" }]), XLSX_CONTEXT, "rev-1"),
+			validateXlsxCellsProposal(
+				xlsxProposal([{ address: "C3", value: 1, formula: "SUM(B2:B3)" }]),
+				XLSX_CONTEXT,
+				"rev-1",
+			),
 		).toMatchObject({ ok: false, code: "conflicting-payload" });
 	});
 
@@ -128,7 +132,9 @@ describe("validateXlsxCellsProposal", () => {
 	});
 
 	it("rejects a docx context", () => {
-		expect(validateXlsxCellsProposal(xlsxProposal([{ address: "C3", value: 1 }]), DOCX_CONTEXT, "rev-d")).toMatchObject({
+		expect(
+			validateXlsxCellsProposal(xlsxProposal([{ address: "C3", value: 1 }]), DOCX_CONTEXT, "rev-d"),
+		).toMatchObject({
 			ok: false,
 			code: "unsupported-format",
 		});
@@ -136,16 +142,23 @@ describe("validateXlsxCellsProposal", () => {
 });
 
 describe("validateDocxParagraphProposal", () => {
-	const proposal = { kind: "docx-paragraph", path: "/work/报告.docx", paragraph: 3, oldText: "第二段正文内容", newText: "改写后" };
+	const proposal = {
+		kind: "docx-paragraph",
+		path: "/work/报告.docx",
+		paragraph: 3,
+		oldText: "第二段正文内容",
+		newText: "改写后",
+	};
 
 	it("accepts an in-range paragraph rewrite", () => {
 		expect(validateDocxParagraphProposal(proposal, DOCX_CONTEXT, "rev-d").ok).toBe(true);
 	});
 
 	it("rejects a paragraph other than the selected one", () => {
-		expect(
-			validateDocxParagraphProposal({ ...proposal, paragraph: 4 }, DOCX_CONTEXT, "rev-d"),
-		).toMatchObject({ ok: false, code: "paragraph-mismatch" });
+		expect(validateDocxParagraphProposal({ ...proposal, paragraph: 4 }, DOCX_CONTEXT, "rev-d")).toMatchObject({
+			ok: false,
+			code: "paragraph-mismatch",
+		});
 	});
 
 	it("rejects an external modification", () => {
@@ -162,9 +175,10 @@ describe("validateDocxParagraphProposal", () => {
 	});
 
 	it("rejects an empty old text", () => {
-		expect(
-			validateDocxParagraphProposal({ ...proposal, oldText: "" }, DOCX_CONTEXT, "rev-d"),
-		).toMatchObject({ ok: false, code: "paragraph-mismatch" });
+		expect(validateDocxParagraphProposal({ ...proposal, oldText: "" }, DOCX_CONTEXT, "rev-d")).toMatchObject({
+			ok: false,
+			code: "paragraph-mismatch",
+		});
 	});
 });
 
@@ -184,9 +198,9 @@ describe("checkWorkbookSafeToWrite", () => {
 	});
 
 	it("explains why protected sheets are refused", () => {
-		expect(
-			checkWorkbookSafeToWrite({ hasMacros: false, hasExternalLinks: false, sheetProtected: true })?.code,
-		).toBe("protected-structure");
+		expect(checkWorkbookSafeToWrite({ hasMacros: false, hasExternalLinks: false, sheetProtected: true })?.code).toBe(
+			"protected-structure",
+		);
 	});
 });
 

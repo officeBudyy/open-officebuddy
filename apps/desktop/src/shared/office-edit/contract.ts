@@ -186,7 +186,10 @@ function validateCellPatch(
 	// 模型可能给出小写地址（c3）；统一升为大写再校验，不因此判非法。
 	const address = parseCellAddress(patch.address.trim().toUpperCase());
 	if (!address) {
-		return reject("invalid-address", `第 ${index + 1} 条补丁的地址 "${patch.address}" 不是合法的单元格地址（应形如 C3）。`);
+		return reject(
+			"invalid-address",
+			`第 ${index + 1} 条补丁的地址 "${patch.address}" 不是合法的单元格地址（应形如 C3）。`,
+		);
 	}
 	if (
 		address.row < range.startRow ||
@@ -213,7 +216,10 @@ function validateCellPatch(
 	if (hasFormula) {
 		const formula = patch.formula ?? "";
 		if (formula.trim().length === 0 || formula.startsWith("=")) {
-			return reject("invalid-formula", `第 ${index + 1} 条补丁的公式需去掉开头的 "="，直接写 SUM(B2:B9) 这样的表达式。`);
+			return reject(
+				"invalid-formula",
+				`第 ${index + 1} 条补丁的公式需去掉开头的 "="，直接写 SUM(B2:B9) 这样的表达式。`,
+			);
 		}
 		if (formula.length > FORMULA_MAX_LENGTH) {
 			return reject("invalid-formula", `第 ${index + 1} 条补丁的公式过长（超过 ${FORMULA_MAX_LENGTH} 字符）。`);
@@ -244,7 +250,7 @@ export function validateXlsxCellsProposal(
 	}
 	const record = input as { kind?: unknown; path?: unknown; sheet?: unknown; patch?: unknown } | null;
 	if (record === null || typeof record !== "object" || record.kind !== "xlsx-cells") {
-		return reject("bad-shape", "提案形状不对：期望 { kind: \"xlsx-cells\", path, sheet, patch }。");
+		return reject("bad-shape", '提案形状不对：期望 { kind: "xlsx-cells", path, sheet, patch }。');
 	}
 	if (typeof record.path !== "string" || record.path !== context.path) {
 		return reject("path-mismatch", "提案里的文件路径与当前打开的选区不一致，拒绝应用。");
@@ -294,9 +300,15 @@ export function validateDocxParagraphProposal(
 	if (context.format !== "docx") {
 		return reject("unsupported-format", "选区上下文不是 Word 文档，不能应用段落补丁。");
 	}
-	const record = input as { kind?: unknown; path?: unknown; paragraph?: unknown; oldText?: unknown; newText?: unknown } | null;
+	const record = input as {
+		kind?: unknown;
+		path?: unknown;
+		paragraph?: unknown;
+		oldText?: unknown;
+		newText?: unknown;
+	} | null;
 	if (record === null || typeof record !== "object" || record.kind !== "docx-paragraph") {
-		return reject("bad-shape", "提案形状不对：期望 { kind: \"docx-paragraph\", path, paragraph, oldText, newText }。");
+		return reject("bad-shape", '提案形状不对：期望 { kind: "docx-paragraph", path, paragraph, oldText, newText }。');
 	}
 	if (typeof record.path !== "string" || record.path !== context.path) {
 		return reject("path-mismatch", "提案里的文件路径与当前打开的选区不一致，拒绝应用。");

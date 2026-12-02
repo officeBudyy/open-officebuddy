@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useWindowWidth } from "@shared/hooks/useNarrowScreen";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	RESULT_PANEL_DEFAULT_FRACTION,
 	RESULT_PANEL_MAX_FRACTION,

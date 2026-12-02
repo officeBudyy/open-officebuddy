@@ -57,7 +57,7 @@ export async function createShareLink(filePath: string): Promise<ShareLinkResult
 	if (typeof filePath !== "string" || filePath.trim() === "") {
 		throw new Error("分享失败：文件路径无效");
 	}
-	let info;
+	let info: Awaited<ReturnType<typeof stat>>;
 	try {
 		info = await stat(filePath);
 	} catch {

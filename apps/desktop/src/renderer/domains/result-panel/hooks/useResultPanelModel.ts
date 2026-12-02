@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ChatConversationItem } from "@shared/store/chat-atoms";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { deriveSessionArtifacts } from "../artifact-projection";
 import { RESULT_PANEL_SELECTION_STORAGE_PREFIX } from "../constants";
 import type { ResultFile, ResultFileKind, ResultFileKindFilter, ResultPanelView } from "../types";

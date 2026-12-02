@@ -208,11 +208,11 @@ describe("Desktop release workflow contracts", () => {
 
 		expect(jobs.promote).toBeUndefined();
 		expect(workflow).not.toContain("./.github/workflows/desktop-promote.yml");
-			const inputs = parse(workflow).on.workflow_dispatch.inputs;
-			expect(inputs.edition.type).toBe("choice");
-			expect(inputs.edition.options).toEqual(["open-source", "enterprise-test"]);
-			expect(inputs.edition.default).toBe("open-source");
-			expect(inputs.release_target).toBeUndefined();
+		const inputs = parse(workflow).on.workflow_dispatch.inputs;
+		expect(inputs.edition.type).toBe("choice");
+		expect(inputs.edition.options).toEqual(["open-source", "enterprise-test"]);
+		expect(inputs.edition.default).toBe("open-source");
+		expect(inputs.release_target).toBeUndefined();
 		expect(inputs.r2_prefix).toBeUndefined();
 		expect(inputs.auto_promote).toBeUndefined();
 		expect(inputs.cloud_enabled).toBeUndefined();
@@ -233,7 +233,9 @@ describe("Desktop release workflow contracts", () => {
 		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("'test'");
 		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("'production'");
 		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("edition == 'enterprise-test'");
-		expect(workflow).toContain("github.event.inputs.edition == 'enterprise-test' && github.event.inputs.channel == 'default' && 'stable'");
+		expect(workflow).toContain(
+			"github.event.inputs.edition == 'enterprise-test' && github.event.inputs.channel == 'default' && 'stable'",
+		);
 		expect(jobs["publish-update-metadata"].uses).toBe("./.github/workflows/desktop-publish-update-metadata.yml");
 		const r2Workflow = parse(
 			readFileSync(join(import.meta.dirname, "../../.github/workflows/upload-release-to-r2.yml"), "utf8"),
