@@ -27,7 +27,7 @@ const DOCX_CONTEXT: SelectionContext = {
 };
 
 function xlsxProposal(patch: unknown[], overrides: Record<string, unknown> = {}) {
-	return { kind: "xlsx-cells", path: "/work/台账.xlsx", sheet: "台账", patch, ...overrides };
+	return { kind: "xlsx-cells", path: "/work/台账.xlsx", revision: "rev-1", sheet: "台账", patch, ...overrides };
 }
 
 describe("parseCellAddress / parseRange", () => {
@@ -37,6 +37,8 @@ describe("parseCellAddress / parseRange", () => {
 		expect(parseCellAddress("c3")).toBeNull();
 		expect(parseCellAddress("3C")).toBeNull();
 		expect(parseCellAddress("A0")).toBeNull();
+		expect(parseCellAddress("XFE1")).toBeNull();
+		expect(parseCellAddress("A1048577")).toBeNull();
 	});
 
 	it("normalises ranges in either direction", () => {

@@ -221,6 +221,7 @@ describe("Desktop release workflow contracts", () => {
 		expect(inputs.update_url).toBeUndefined();
 		const resolveConfig = jobs.prepare.steps.find((step) => step.name === "Resolve release configuration");
 		expect(resolveConfig.env.INPUT_UPDATE_URL).toContain("ASTRAVIA_UPDATE_URL_STABLE");
+		expect(resolveConfig.env.INPUT_UPDATE_URL).toContain("https://dl.officebuddy.work/desktop/stable");
 		expect(resolveConfig.env.VAR_R2_PREFIX_STABLE).toContain("ASTRAVIA_R2_PREFIX_STABLE");
 		expect(resolveConfig.env.VAR_UPDATE_URL_STABLE).toContain("ASTRAVIA_UPDATE_URL_STABLE");
 		expect(jobs.prepare.environment).toContain("desktop-test");

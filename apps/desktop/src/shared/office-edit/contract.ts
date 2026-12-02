@@ -120,7 +120,9 @@ export function parseCellAddress(address: string): { row: number; column: number
 	if (!match) return null;
 	let column = 0;
 	for (const character of match[1]) column = column * 26 + (character.charCodeAt(0) - 64);
-	return { row: Number(match[2]), column };
+	const row = Number(match[2]);
+	if (row > 1_048_576 || column > 16_384) return null;
+	return { row, column };
 }
 
 /** 解析 A1 区域（单格或矩形）。返回闭区间行列范围，非法返回 null。 */
@@ -184,6 +186,8 @@ function validateCellPatch(
 	range: NonNullable<ReturnType<typeof parseRange>>,
 ): ProposalRejection | null {
 	// 模型可能给出小写地址（c3）；统一升为大写再校验，不因此判非法。
+	if (typeof patch.address !== "string")
+		return reject("invalid-address", `第 ${index + 1} 条补丁没有合法的单元格地址。`);
 	const address = parseCellAddress(patch.address.trim().toUpperCase());
 	if (!address) {
 		return reject(
@@ -210,10 +214,27 @@ function validateCellPatch(
 			`第 ${index + 1} 条补丁同时给了 value 和 formula。一个单元格只能是常量或公式，请二选一。`,
 		);
 	}
+	if (
+		hasValue &&
+		patch.value !== null &&
+		typeof patch.value !== "string" &&
+		typeof patch.value !== "number" &&
+		typeof patch.value !== "boolean"
+	) {
+		return reject("bad-shape", `第 ${index + 1} 条补丁的值必须是文本、数字、布尔值或空值。`);
+	}
+	if (typeof patch.value === "number" && !Number.isFinite(patch.value)) {
+		return reject("bad-shape", `第 ${index + 1} 条补丁包含无效数字。`);
+	}
+	if (typeof patch.value === "string" && patch.value.length > 32767) {
+		return reject("bad-shape", `第 ${index + 1} 条补丁文本超过 Excel 单元格的 32767 字符限制。`);
+	}
 	if (!hasValue && !hasFormula) {
 		return reject("bad-shape", `第 ${index + 1} 条补丁既没有 value 也没有 formula，没有可写内容。`);
 	}
 	if (hasFormula) {
+		if (typeof patch.formula !== "string")
+			return reject("invalid-formula", `第 ${index + 1} 条补丁的公式必须是文本。`);
 		const formula = patch.formula ?? "";
 		if (formula.trim().length === 0 || formula.startsWith("=")) {
 			return reject(
@@ -248,12 +269,21 @@ export function validateXlsxCellsProposal(
 	if (context.format !== "xlsx") {
 		return reject("unsupported-format", "选区上下文不是表格文件，不能应用单元格补丁。");
 	}
-	const record = input as { kind?: unknown; path?: unknown; sheet?: unknown; patch?: unknown } | null;
+	const record = input as {
+		kind?: unknown;
+		path?: unknown;
+		revision?: unknown;
+		sheet?: unknown;
+		patch?: unknown;
+	} | null;
 	if (record === null || typeof record !== "object" || record.kind !== "xlsx-cells") {
 		return reject("bad-shape", '提案形状不对：期望 { kind: "xlsx-cells", path, sheet, patch }。');
 	}
 	if (typeof record.path !== "string" || record.path !== context.path) {
 		return reject("path-mismatch", "提案里的文件路径与当前打开的选区不一致，拒绝应用。");
+	}
+	if (record.revision !== context.revision) {
+		return reject("revision-mismatch", "提案里的文件指纹与当前打开的文件不一致，请刷新预览后重试。");
 	}
 	if (currentRevision !== context.revision) {
 		return reject(

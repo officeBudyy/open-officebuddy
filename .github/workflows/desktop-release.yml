@@ -108,7 +108,7 @@ jobs:
           INPUT_RELEASE_TARGET: ${{ github.event.inputs.edition == 'enterprise-test' && 'r2' || 'github' }}
           INPUT_SERVER_URL: ${{ vars.ASTRAVIA_SERVER_URL }}
           INPUT_SITE_URL: ${{ vars.ASTRAVIA_SITE_URL }}
-          INPUT_UPDATE_URL: ${{ github.event.inputs.edition == 'enterprise-test' && vars.ASTRAVIA_UPDATE_URL_STABLE || vars.ASTRAVIA_UPDATE_URL }}
+          INPUT_UPDATE_URL: ${{ github.event.inputs.edition == 'enterprise-test' && (vars.ASTRAVIA_UPDATE_URL_STABLE || vars.ASTRAVIA_UPDATE_URL || 'https://dl.officebuddy.work/desktop/stable') || vars.ASTRAVIA_UPDATE_URL }}
           INPUT_SPEECH_INPUT: ${{ github.event.inputs.speech_input }}
           INPUT_TENANT: ${{ github.event.inputs.tenant }}
           VAR_CLOUD_ENABLED: "false"
