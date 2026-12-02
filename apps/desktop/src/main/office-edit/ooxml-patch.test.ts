@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
 import AdmZip from "adm-zip";
 import { describe, expect, it } from "vitest";
-import type { DocumentEditProposal } from "../../shared/office-edit/contract";
-import { applyDocxParagraphPatch, applyXlsxCellsPatch, PatchApplicationError } from "./ooxml-patch";
+import {
+	type DocumentEditProposal,
+	type SelectionContext,
+	validateXlsxCellsProposal,
+} from "../../shared/office-edit/contract";
 import { readDocxFacts, readXlsxCells, readXlsxFacts } from "./ooxml-facts";
+import { applyDocxParagraphPatch, applyXlsxCellsPatch, PatchApplicationError } from "./ooxml-patch";
 
 function sha256(bytes: Buffer): string {
 	return createHash("sha256").update(bytes).digest("hex");
@@ -37,13 +41,31 @@ function buildTestWorkbookBytes(): Buffer {
 
 function asXlsxProposal(
 	bytes: Buffer,
-	patch: Array<{ address: string; value?: string | number | boolean | null; formula?: string; oldValue?: string | null }>,
+	patch: Array<{
+		address: string;
+		value?: string | number | boolean | null;
+		formula?: string;
+		oldValue?: string | null;
+	}>,
 	sheet = "台账",
 ): Extract<DocumentEditProposal, { kind: "xlsx-cells" }> {
-	return { kind: "xlsx-cells", format: "xlsx", path: "/tmp/test.xlsx", revision: sha256(bytes), sheet, patch } as Extract<
-		DocumentEditProposal,
-		{ kind: "xlsx-cells" }
-	>;
+	const context: SelectionContext = {
+		path: "/tmp/test.xlsx",
+		format: "xlsx",
+		revision: sha256(bytes),
+		sheet,
+		range: "A1:XFD1048576",
+		selectedText: "test workbook",
+	};
+	const result = validateXlsxCellsProposal(
+		{ kind: "xlsx-cells", format: "xlsx", path: context.path, revision: context.revision, sheet, patch },
+		context,
+		context.revision,
+	);
+	if (!result.ok || result.proposal.kind !== "xlsx-cells") {
+		throw new Error(result.ok ? "Expected an xlsx patch proposal" : result.message);
+	}
+	return result.proposal;
 }
 
 function readCell(bytes: Buffer, sheetName: string, address: string): { v?: unknown; f?: string; t?: string } {

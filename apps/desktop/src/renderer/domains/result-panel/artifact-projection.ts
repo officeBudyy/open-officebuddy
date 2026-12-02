@@ -1,6 +1,6 @@
-import type { ChatConversationItem } from "@shared/store/chat-atoms";
 import type { ToolCallBlock } from "@shared/conversation";
 import { pathBasename } from "@shared/lib/utils";
+import type { ChatConversationItem } from "@shared/store/chat-atoms";
 import type { ResultFile, ResultFileChange, ResultFileKind, ResultFileStatus } from "./types";
 
 /**
@@ -62,12 +62,12 @@ export function resolveProjectionPath(rawPath: string, cwd: string | null): stri
 function toolCallPath(block: ToolCallBlock): { path: string; change: ResultFileChange } | null {
 	const change = WRITE_TOOL_CHANGE[block.toolName];
 	if (change !== undefined) {
-		const raw = block.args["path"];
+		const raw = block.args.path;
 		if (typeof raw === "string" && raw.length > 0) return { path: raw, change };
 		return null;
 	}
 	if (OUTPUT_TOOL_NAMES.has(block.toolName)) {
-		const raw = block.args["output"];
+		const raw = block.args.output;
 		if (typeof raw === "string" && raw.length > 0) return { path: raw, change: "added" };
 		return null;
 	}
@@ -92,10 +92,7 @@ function statusFor(block: ToolCallBlock): ResultFileStatus {
  * - 后到的 added 会把先前的 modified 升级回 added（先改后整份重写 = 本次新增）；
  * - 按 updatedAt 倒序，最近写出的文件排最前。
  */
-export function deriveSessionArtifacts(
-	items: readonly ChatConversationItem[],
-	cwd: string | null,
-): ResultFile[] {
+export function deriveSessionArtifacts(items: readonly ChatConversationItem[], cwd: string | null): ResultFile[] {
 	// 可变行：折叠同路径多次调用时原地更新，最后再冻结为 ResultFile。
 	interface Mutable {
 		path: string;
