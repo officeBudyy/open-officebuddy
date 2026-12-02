@@ -1,4 +1,4 @@
-import type { DocumentEditProposal, WorkbookSafetyFacts } from "../../shared/office-edit/contract";
+import type { WorkbookSafetyFacts } from "../../shared/office-edit/contract";
 import type { ZipEntryLike } from "./ooxml-package";
 
 /**
@@ -41,21 +41,6 @@ function readEntryText(pkg: { entries: readonly ZipEntryLike[] }, name: string):
 	return entry ? entry.getData().toString("utf8") : null;
 }
 
-function listSharedStrings(pkg: { entries: readonly ZipEntryLike[] }): string[] {
-	const entry = pkg.entries.find((e) => e.entryName === "xl/sharedStrings.xml");
-	if (!entry) return [];
-	const xml = entry.getData().toString("utf8");
-	const items: string[] = [];
-	for (const match of xml.matchAll(/<si>([\s\S]*?)<\/si>/g)) {
-		// 一个 <si> 可拆成多个 <r>；把所有 <t> 拼起来。
-		const parts = [...match[1].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((t) =>
-			decodeXmlTextLocal(t[1]),
-		);
-		items.push(parts.join(""));
-	}
-	return items;
-}
-
 function decodeXmlTextLocal(xml: string): string {
 	return xml
 		.replace(/&lt;/g, "<")
@@ -80,18 +65,28 @@ export function readXlsxFacts(pkg: { entries: readonly ZipEntryLike[] }): XlsxFa
 		// 需要走 workbook.xml.rels 把 rId 映射到实际文件。
 		const relsXml = readEntryText(pkg, "xl/_rels/workbook.xml.rels") ?? "";
 		const relTarget = new Map<string, string>();
-		for (const rel of relsXml.matchAll(/<Relationship[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"[^>]*\/?>/g)) {
-			const target = rel[2].startsWith("/xl/") ? rel[2].slice(1) : `xl/${rel[2].replace(/^\//, "")}`;
-			relTarget.set(rel[1], target);
+		// 属性顺序不保证（openpyxl 写 Type/Target/Id，Excel 写 Id/Target/Type），逐属性提取。
+		for (const rel of relsXml.matchAll(/<Relationship\s([^>]*?)\/>/g)) {
+			const id = /\bId="([^"]+)"/.exec(rel[1])?.[1];
+			const rawTarget = /\bTarget="([^"]+)"/.exec(rel[1])?.[1];
+			if (!id || !rawTarget) continue;
+			// Target 可以是相对（worksheets/sheet1.xml）或 pkg 绝对（/xl/worksheets/sheet1.xml）。
+			const target = rawTarget.startsWith("/") ? rawTarget.slice(1) : `xl/${rawTarget}`;
+			relTarget.set(id, target);
 		}
-		for (const sheet of workbookXml.matchAll(/<sheet[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"[^>]*\/?>/g)) {
-			const target = relTarget.get(sheet[2]);
-			if (target) sheetNames.set(decodeXmlTextLocal(sheet[1]), target);
+		for (const sheet of workbookXml.matchAll(/<sheet\s([^>]*?)\/>/g)) {
+			const name = /\bname="([^"]+)"/.exec(sheet[1])?.[1];
+			const rid = /\br:id="([^"]+)"/.exec(sheet[1])?.[1];
+			if (!name || !rid) continue;
+			const target = relTarget.get(rid);
+			if (target) sheetNames.set(decodeXmlTextLocal(name), target);
 		}
 	}
 
 	const hasMacros = pkg.entries.some((entry) => /xl\/vbaProject\.bin$/.test(entry.entryName));
-	const hasExternalLinks = pkg.entries.some((entry) => /^xl\/externalLinks\/externalLink\d+\.xml$/.test(entry.entryName));
+	const hasExternalLinks = pkg.entries.some((entry) =>
+		/^xl\/externalLinks\/externalLink\d+\.xml$/.test(entry.entryName),
+	);
 	return { sheetNames, hasMacros, hasExternalLinks };
 }
 
@@ -120,7 +115,7 @@ export function readXlsxCells(sheetXml: string, sharedStrings: readonly string[]
 }
 
 /** 把显示值规约成「用户在 Excel 里看到什么」的近似——用于旧值核对，而不是精确复刻。 */
-export function xlsxDisplayValue(cell: CellFact, sharedStrings: readonly string[]): string | null {
+export function xlsxDisplayValue(cell: CellFact): string | null {
 	if (cell.hasFormula && cell.raw === undefined) return null;
 	if (cell.raw === undefined) return null;
 	if (cell.type === "s") return cell.raw;

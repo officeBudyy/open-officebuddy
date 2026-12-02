@@ -1,7 +1,7 @@
-import type { CellPatch, DocumentEditProposal } from "../../shared/office-edit/contract";
+import type { DocumentEditProposal } from "../../shared/office-edit/contract";
 import { parseCellAddress } from "../../shared/office-edit/contract";
-import { decodeXmlText, encodeXmlText, findEntry, readPackage, writePackage } from "./ooxml-package";
 import { readDocxFacts, readXlsxCells, readXlsxFacts, xlsxDisplayValue } from "./ooxml-facts";
+import { decodeXmlText, encodeXmlText, findEntry, readPackage, writePackage } from "./ooxml-package";
 
 /**
  * 把已校验的提案应用到 OOXML 字节。**只返回新字节，不落盘**——落盘与原子替换由
@@ -58,7 +58,7 @@ export function applyXlsxCellsPatch(
 		}
 		const existing = cells.get(patch.address.toUpperCase());
 		if (patch.oldValue !== undefined && patch.oldValue !== null && existing) {
-			const current = xlsxDisplayValue(existing, sharedStrings);
+			const current = xlsxDisplayValue(existing);
 			if (current !== null && current !== String(patch.oldValue)) {
 				throw new PatchApplicationError(
 					"old-value-mismatch",
@@ -83,9 +83,7 @@ function readSharedStrings(entry: { getData(): Buffer }): string[] {
 	const xml = entry.getData().toString("utf8");
 	const items: string[] = [];
 	for (const match of xml.matchAll(/<si>([\s\S]*?)<\/si>/g)) {
-		items.push(
-			[...match[1].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((t) => decodeXmlText(t[1])).join(""),
-		);
+		items.push([...match[1].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((t) => decodeXmlText(t[1])).join(""));
 	}
 	return items;
 }
@@ -95,11 +93,7 @@ function readSharedStrings(entry: { getData(): Buffer }): string[] {
  * 共享字符串是全书共享的，就地改一条会影响其它单元格；追加新条又要维护 count/uniqueCount，
  * 两处都容易出错。内联字符串在 Excel/WPS/Numbers 里都能正确读，代价只是一份单元格多存几个字节。
  */
-function buildCellXml(
-	address: string,
-	value: string | number | boolean | null | undefined,
-	formula?: string,
-): string {
+function buildCellXml(address: string, value: string | number | boolean | null | undefined, formula?: string): string {
 	const attributes = [`r="${address}"`];
 	let inner = "";
 	if (formula !== undefined) {
@@ -246,15 +240,18 @@ function removeTablesWithOffsets(_documentXml: string, bodyStart: number): numbe
  */
 function rewriteParagraphText(paragraphXml: string, newText: string): string {
 	let written = false;
-	return paragraphXml.replace(/(<w:t(?:\s[^>]*)?>)([\s\S]*?)(<\/w:t>)/g, (_full, open: string, _text: string, close: string) => {
-		if (!written) {
-			written = true;
-			// 保留 xml:space="preserve" 语义：新文本首尾可能有空格。
-			const normalizedOpen = open.includes("xml:space")
-				? open
-				: open.replace("<w:t", '<w:t xml:space="preserve"');
-			return `${normalizedOpen}${encodeXmlText(newText)}${close}`;
-		}
-		return `${open}${close}`;
-	});
+	return paragraphXml.replace(
+		/(<w:t(?:\s[^>]*)?>)([\s\S]*?)(<\/w:t>)/g,
+		(_full, open: string, _text: string, close: string) => {
+			if (!written) {
+				written = true;
+				// 保留 xml:space="preserve" 语义：新文本首尾可能有空格。
+				const normalizedOpen = open.includes("xml:space")
+					? open
+					: open.replace("<w:t", '<w:t xml:space="preserve"');
+				return `${normalizedOpen}${encodeXmlText(newText)}${close}`;
+			}
+			return `${open}${close}`;
+		},
+	);
 }
