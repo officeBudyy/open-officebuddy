@@ -64,9 +64,9 @@ jobs:
       - name: Verify download domain resolves
         shell: bash
         run: |
-          # 官网下载链接指向 dl.officebuddy.work；DNS 未解析时停止部署，保留线上旧页面，
+          # 官网下载链接指向 dl.officebuddy.site；DNS 未解析时停止部署，保留线上旧页面，
           # 避免一次普通 main push 直接把所有下载按钮切成不可访问的地址。
-          getent ahosts dl.officebuddy.work > /dev/null
+          getent ahosts dl.officebuddy.site > /dev/null
 
       - name: Set up SSH key
         shell: bash

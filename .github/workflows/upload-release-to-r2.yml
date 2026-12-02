@@ -42,7 +42,7 @@ on:
         description: "Public R2 custom-domain origin used to verify every uploaded asset"
         type: string
         required: false
-        default: "https://dl.officebuddy.work"
+        default: "https://dl.officebuddy.site"
   workflow_dispatch:
     inputs:
       version:
@@ -82,7 +82,7 @@ on:
         description: "Public R2 custom-domain origin used to verify every uploaded asset"
         type: string
         required: false
-        default: "https://dl.officebuddy.work"
+        default: "https://dl.officebuddy.site"
 
 permissions:
   contents: read
