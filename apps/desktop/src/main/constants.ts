@@ -1,5 +1,6 @@
 import { config } from "dotenv";
 import { isCloudBuildEnabled } from "../shared/feature-flags.js";
+import { deriveSiteUrl } from "./site-url.js";
 
 // 仅在源码模式（bun run start，tsx 直跑 src/main/main.ts）下生效：
 // 通过 dotenv 加载本地 .env 文件，让源码运行也能拿到 ASTRAVIA_SERVER_URL。
@@ -21,14 +22,3 @@ if (isCloudBuildEnabled() && !process.env.ASTRAVIA_SERVER_URL) {
 export const DEFAULT_SERVER_URL: string = process.env.ASTRAVIA_SERVER_URL ?? "";
 
 export const DEFAULT_SITE_URL: string = process.env.ASTRAVIA_SITE_URL || deriveSiteUrl(DEFAULT_SERVER_URL);
-
-function deriveSiteUrl(serverUrl: string): string {
-	try {
-		const url = new URL(serverUrl);
-		if (url.port === "8080") url.port = "3000";
-		if (url.hostname.startsWith("api.")) url.hostname = url.hostname.slice(4);
-		return url.origin;
-	} catch {
-		return serverUrl.replace(":8080", ":3000");
-	}
-}
