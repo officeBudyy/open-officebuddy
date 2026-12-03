@@ -6,6 +6,15 @@ import type { PluginPromptAttachment } from "./prompt-attachment.js";
 import type { ConversationScenario } from "./scenario.js";
 import type { PluginShortcutScopeContribution } from "./shortcuts.js";
 
+/**
+ * 工作簿保存结果。`conflict` 表示文件在打开后被外部修改；调用方必须保留本地编辑，
+ * 不得自动重试覆盖。
+ */
+export type PluginWorkbookSaveResult =
+	| { status: "saved"; revision: string; size: number; modifiedAt: number }
+	| { status: "conflict"; revision: string; message: string }
+	| { status: "rejected"; code: string; message: string };
+
 export interface PluginGlobalSlotContribution {
 	id: string;
 	component: ComponentType;
@@ -201,6 +210,17 @@ export interface PluginPreviewFile {
 	 * host cannot provide metadata, e.g. url-only sources or unsupported files.
 	 */
 	getAudioMetadata?(): Promise<PluginAudioMetadata | null>;
+	/**
+	 * 把整份工作簿字节写回当前文件（或另存为副本）。
+	 *
+	 * 宿主负责：路径授权、扩展名限制、revision 冲突检查、ZIP 可解析性与宏/外链拦截、
+	 * 同目录临时文件 + 原子替换。插件只提供字节与打开时算出的 revision。
+	 * 旧版宿主不提供此方法，调用方必须按可选处理并降级为只读。
+	 */
+	saveWorkbookBytes?(
+		bytes: ArrayBuffer | Uint8Array,
+		options: { expectedRevision: string; mode?: "overwrite" | "saveAs"; fileName?: string },
+	): Promise<PluginWorkbookSaveResult>;
 }
 
 export interface PluginFilePreviewProps {

@@ -2,7 +2,7 @@
 	"id": "office-viewer",
 	"name": "%plugin.name%",
 	"icon": "icon.png",
-	"version": "0.1.5",
+	"version": "0.2.0",
 	"pluginApiVersion": "^2.0.0",
 	"entry": "dist/mf-manifest.json",
 	"moduleFederation": {
@@ -10,8 +10,7 @@
 		"expose": "./plugin"
 	},
 	"styles": ["dist/style.css"],
-	"permissions": ["ui.slot.file-preview"],
-	"description": "%plugin.description%",
+	"permissions": ["ui.slot.file-preview", "ui.shortcuts.register"],
 	"author": "Astravia",
 	"defaultLocale": "zh"
 }

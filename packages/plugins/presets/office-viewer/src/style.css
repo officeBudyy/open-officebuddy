@@ -17,3 +17,31 @@
 	border-radius: 2px;
 	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
 }
+
+/*
+ * Univer 容器尺寸约束：画布必须充满宿主，且在保存栏显隐 / 结果面板调宽 / 窗口 resize
+ * 时只改变可视区域，不触发滚动锚点重置。flex 子项默认 min-width:auto 会被画布撑开，
+ * 造成列错位和大片空白，这里显式归零并锁定 100% 尺寸。
+ *
+ * 注意：这里不能加 `contain: layout paint`。containment 会让本容器成为
+ * position:fixed / absolute 后代的包含块，而 Univer 的单元格编辑器容器按视口坐标
+ * 写 left/top（见 univer/editor.ts 的 relocateViewportFixedContainers），叠加宿主
+ * layout fence 后会把编辑器与输入法候选窗整体推到预览区右下角。
+ */
+.univer-container {
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.univer-container > div:first-child {
+	width: 100%;
+	height: 100%;
+}
+
+/* 画布层不做 scroll anchoring：IME 组合输入期间禁止浏览器自动滚动补偿。 */
+.univer-container canvas {
+	overflow-anchor: none;
+}

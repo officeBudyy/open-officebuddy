@@ -596,12 +596,12 @@ jobs:
       ref: ${{ needs.publish-website.outputs.ref }}
     secrets: inherit
 
-  # 官网已经指向新版本后，再清理 app/ 下其余 v<版本> 目录。复用同一工作流的
-  # prune-only 模式，不重复下载或上传安装包。
+  # GitHub/R2 正式发布的官网已经指向新版本后，再清理 app/ 下其余 v<版本> 目录。
+  # 测试渠道不清理；复用同一工作流的 prune-only 模式，不重复下载或上传安装包。
   prune-r2:
     name: prune previous desktop versions from R2
     needs: [prepare, deploy-website]
-    if: needs.prepare.outputs.should-publish == 'true' && needs.prepare.outputs.release_target == 'github' && needs.prepare.outputs.channel != 'test'
+    if: needs.prepare.outputs.should-publish == 'true' && (needs.prepare.outputs.release_target == 'github' || needs.prepare.outputs.release_target == 'r2') && needs.prepare.outputs.channel != 'test'
     uses: ./.github/workflows/upload-release-to-r2.yml
     with:
       version: ${{ needs.prepare.outputs.release-version }}

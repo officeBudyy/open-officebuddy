@@ -71,6 +71,7 @@ export type {
 	PluginPreviewUrlOptions,
 	PluginPreviewFile,
 	PluginPreviewFileRef,
+	PluginWorkbookSaveResult,
 	PluginFilePreviewProps,
 	PluginFilePreviewContribution,
 	PluginActivityTabContribution,

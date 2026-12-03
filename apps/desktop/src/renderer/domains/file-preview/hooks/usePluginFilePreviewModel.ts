@@ -1,5 +1,6 @@
 import type { PluginFilePreviewContribution, PluginPreviewFile } from "@astravia-org/plugin-sdk";
 import type { FilePreviewItem } from "@astravia-org/theme-ui/file-preview";
+import type { OfficeXlsxWorkbookSaveResult } from "@preload/api";
 import { useMemo } from "react";
 
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -51,6 +52,57 @@ function base64ToText(base64: string): string {
 	return new TextDecoder().decode(new Uint8Array(base64ToArrayBuffer(base64)));
 }
 
+/**
+ * 把工作簿字节交给主进程的受控保存端口。
+ * 原位覆盖带 revision 校验；另存为在同一目录新建文件（重名时自动追加序号，"
+ * 绝不覆盖已有文件）。
+ */
+async function saveXlsxWorkbookBytes(
+	path: string,
+	bytes: Uint8Array,
+	options: { expectedRevision: string; mode?: "overwrite" | "saveAs"; fileName?: string },
+): Promise<OfficeXlsxWorkbookSaveResult> {
+	let binary = "";
+	const chunk = 0x8000;
+	for (let i = 0; i < bytes.length; i += chunk) {
+		binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+	}
+	const data = btoa(binary);
+	if (options.mode !== "saveAs") {
+		return await window.astravia.officeEdit.saveXlsxWorkbook({
+			path,
+			expectedRevision: options.expectedRevision,
+			data,
+		});
+	}
+	const target = await pickCopyPath(path, options.fileName);
+	if (!target) {
+		return { status: "rejected", code: "no-target", message: "未能确定副本保存位置。" };
+	}
+	return await window.astravia.officeEdit.saveXlsxWorkbookAs({
+		path: target,
+		expectedRevision: options.expectedRevision,
+		data,
+	});
+}
+
+/** 副本名去重：-副本.xlsx → -副本2.xlsx → -副本3.xlsx，直到目录里没有同名文件。 */
+async function pickCopyPath(sourcePath: string, fileName: string | undefined): Promise<string | null> {
+	const slash = Math.max(sourcePath.lastIndexOf("/"), sourcePath.lastIndexOf("\\"));
+	if (slash <= 0) return null;
+	const dir = sourcePath.slice(0, slash);
+	const fallbackBase = sourcePath.slice(slash + 1).replace(/\.xlsx$/i, "");
+	const requested = (fileName ?? `${fallbackBase}-副本.xlsx`).trim();
+	const safeName = requested.toLowerCase().endsWith(".xlsx") ? requested : `${requested}.xlsx`;
+	const stem = safeName.slice(0, -5);
+	const sep = sourcePath.includes("\\") ? "\\" : "/";
+	for (let index = 1; index <= 50; index += 1) {
+		const candidate = `${dir}${sep}${index === 1 ? safeName : `${stem}${index}.xlsx`}`;
+		const exists = await window.astravia.fs.stat(candidate).catch(() => null);
+		if (!exists) return candidate;
+	}
+	return null;
+}
 export function usePluginFilePreviewModel(
 	item: FilePreviewItem,
 	ext: string,
@@ -118,6 +170,11 @@ export function usePluginFilePreviewModel(
 			getAudioMetadata: async () => {
 				if (!item.path) return null;
 				return await window.astravia.media.getAudioMetadata(item.path);
+			},
+			saveWorkbookBytes: async (bytes, options) => {
+				if (!item.path) throw new Error("当前文件没有本地路径，无法保存");
+				const raw = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+				return await saveXlsxWorkbookBytes(item.path, raw, options);
 			},
 		};
 	}, [item, ext]);

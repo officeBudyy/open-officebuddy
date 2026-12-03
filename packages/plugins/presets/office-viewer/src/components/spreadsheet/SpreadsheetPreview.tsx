@@ -1,198 +1,258 @@
-import { type PluginFilePreviewProps, useTranslation } from "@astravia-org/plugin-sdk";
+import {
+	type PluginFilePreviewProps,
+	type PluginWorkbookSaveResult,
+	usePluginShortcutScope,
+	useTranslation,
+} from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
-import { useEffect, useMemo, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { getPluginCtx } from "../../plugin-context";
 import { fetchFileBytes } from "../../utils/file";
 import { ErrorState, LoadingState, type LoadState } from "../PreviewState";
-import { createCellKey } from "./cellKeys";
-import { parseWorkbook } from "./parseWorkbook";
-import { SheetTabs } from "./SheetTabs";
-import { VirtualSheet, type SheetCellEditCommit } from "./VirtualSheet";
+import { ChartOverlay, buildGeometry, useViewport } from "./charts/ChartOverlay";
+import { readWorkbookModel } from "./workbook/read-workbook";
+import { patchWorkbook } from "./workbook/patch-workbook";
+import { canSaveInPlace, INITIAL_SAVE_STATE, isBusy, isDirty, reduceSaveState, saveResultToAction, type SaveAction } from "./workbook/save-state";
+import type { WorkbookModel, WorkbookSnapshot } from "./workbook/types";
+import { writeWorkbookModel } from "./workbook/write-workbook";
+
+/**
+ * .xlsx 预览 = Univer Sheets 编辑器（值/公式/样式/合并/冻结/多表真实编辑）+ OOXML 图表浮层。
+ *
+ * 保存链路：Univer 快照 → patchWorkbook（在原始 xlsx 上只替换单元格，保留图表/绘图/样式）
+ * → file.saveWorkbookBytes（宿主受控端口：revision 冲突检查 + 原子写盘）。
+ * 没有原始字节（legacy / 解析降级）时退回整份重建 writeWorkbookModel，并禁止覆盖。
+ *
+ * Univer 体积大，通过 `import("./univer/editor")` 拆到异步 chunk：只有表格预览
+ * 真正渲染时才加载这套代码与样式。
+ */
+
+type UniverHandle = import("./univer/editor").UniverEditorHandle;
+type UniverModule = typeof import("./univer/editor");
 
 export function SpreadsheetPreview({ file }: PluginFilePreviewProps): JSX.Element {
-	const { t } = useTranslation();
+	const { t, locale } = useTranslation();
 	const [status, setStatus] = useState<LoadState>("loading");
-	const [sheets, setSheets] = useState<ReturnType<typeof parseWorkbook>>([]);
-	const [activeSheet, setActiveSheet] = useState(0);
-	const [editInfo, setEditInfo] = useState<OfficeXlsxEditInfo | null>(null);
-	const [editUnavailable, setEditUnavailable] = useState<string | null>(null);
-	const [pendingEdits, setPendingEdits] = useState<Map<string, PendingCellEdit>>(() => new Map());
-	const [saving, setSaving] = useState(false);
-	const [saveMessage, setSaveMessage] = useState<string | null>(null);
-	const [needsReload, setNeedsReload] = useState(false);
-	const [reloadToken, setReloadToken] = useState(0);
+	const [model, setModel] = useState<WorkbookModel | null>(null);
+	const [save, dispatch] = useSaveState();
+	const [saveAsOpen, setSaveAsOpen] = useState(false);
+	const [dark, setDark] = useState(isHostDark());
+	// editorReady 只由挂载成功/卸载驱动，不再由 dirty 状态或内容变化触发，避免重挂丢失视口。
+	const [editorReady, setEditorReady] = useState(false);
+	const containerRef = useRef<HTMLDivElement | null>(null);
+	const editorRef = useRef<UniverHandle | null>(null);
+	const snapshotRef = useRef<WorkbookSnapshot | null>(null);
 
+	// 读取文件 + 记录打开时指纹，作为写回的 expectedRevision。
 	useEffect(() => {
 		let cancelled = false;
 		setStatus("loading");
-		setActiveSheet(0);
-		setPendingEdits(new Map());
-		setSaveMessage(null);
-		setNeedsReload(false);
-		setEditInfo(null);
-		setEditUnavailable(null);
-		const host = getOfficeXlsxHost();
-		const infoPromise = file.path && host
-			? host.readXlsxEditInfo(file.path)
-			: Promise.reject(new Error(t("spreadsheet.localFileOnly")));
-		void Promise.allSettled([fetchFileBytes(file), infoPromise]).then(async ([bytesResult, infoResult]) => {
-			if (cancelled) return;
-			if (bytesResult.status === "fulfilled") {
-				try {
-					setSheets(parseWorkbook(bytesResult.value));
-					setStatus("ready");
-				} catch {
-					setStatus("error");
-				}
-			} else {
+		setModel(null);
+		setEditorReady(false);
+		snapshotRef.current = null;
+		dispatch({ type: "reset" });
+		void (async () => {
+			try {
+				const bytes = await fetchFileBytes(file);
+				const nextModel = await readWorkbookModel(new Uint8Array(bytes));
+				if (cancelled) return;
+				setModel(nextModel);
+				snapshotRef.current = nextModel.snapshot;
+				setStatus("ready");
+				dispatch({ type: "loaded", revision: await sha256Hex(bytes) });
+			} catch (error) {
+				if (cancelled) return;
 				setStatus("error");
+				dispatch({ type: "load-failed", message: error instanceof Error ? error.message : String(error) });
 			}
-			if (infoResult.status === "fulfilled") {
-				if (bytesResult.status === "fulfilled") {
-					try {
-						const digest = await crypto.subtle.digest("SHA-256", bytesResult.value);
-						if (cancelled) return;
-						const revision = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-						if (revision === infoResult.value.revision) setEditInfo(infoResult.value);
-						else setEditUnavailable(t("spreadsheet.fileChangedDuringLoad"));
-					} catch {
-						if (!cancelled) setEditUnavailable(t("spreadsheet.editUnavailable"));
-					}
-				} else {
-					setEditUnavailable(t("spreadsheet.editUnavailable"));
-				}
-			} else {
-				setEditUnavailable(t("spreadsheet.editUnavailable"));
-			}
-		});
+		})();
 		return () => {
 			cancelled = true;
 		};
-	}, [file, reloadToken, t]);
+	}, [file, dispatch]);
 
-	const sheet = sheets[activeSheet];
-	const editedValues = useMemo(() => {
-		if (!sheet) return new Map<string, string>();
-		return new Map(
-			[...pendingEdits.values()]
-				.filter((edit) => edit.sheet === sheet.name)
-				.map((edit) => [edit.cellKey, edit.display]),
-		);
-	}, [pendingEdits, sheet]);
-	const canEdit = Boolean(file.path && editInfo && !editInfo.blockedReason && !editUnavailable && !needsReload);
+	// 跟随宿主明暗模式。Univer 的 darkMode 是创建期配置，所以变化时重挂（用最新快照续上编辑）。
+	useEffect(() => {
+		const root = document.documentElement;
+		const observer = new MutationObserver(() => setDark(isHostDark()));
+		observer.observe(root, { attributes: true, attributeFilter: ["data-mode", "class"] });
+		return () => observer.disconnect();
+	}, []);
 
-	const handleCellEdit = (edit: SheetCellEditCommit) => {
-		const address = toCellAddress(edit.row, edit.column);
-		const cellKey = createCellKey(edit.row, edit.column);
-		const key = `${edit.sheet}\u0000${cellKey}`;
-		setSaveMessage(null);
-		if (edit.inputValue === edit.originalEditValue) {
-			setPendingEdits((current) => {
-				const next = new Map(current);
-				next.delete(key);
-				return next;
-			});
-			return;
-		}
-		const parsed = parseCellInput(edit.inputValue);
-		if (!parsed.ok) {
-			setSaveMessage(parsed.message);
-			return;
-		}
-		setPendingEdits((current) => {
-			const next = new Map(current);
-			const old = current.get(key);
-			next.set(key, {
-				sheet: edit.sheet,
-				cellKey,
-				address,
-				patch: {
-					address,
-					...parsed.patch,
-					oldValue: null,
-				},
-				display: parsed.display,
-			});
-			return next;
-		});
-	};
-
-	const saveEdits = async () => {
-		const host = getOfficeXlsxHost();
-		if (!host || !file.path || !editInfo || pendingEdits.size === 0) return;
-		setSaving(true);
-		setSaveMessage(null);
-		try {
-			const groups = new Map<string, OfficeXlsxSheetEdits>();
-			for (const edit of pendingEdits.values()) {
-				const group = groups.get(edit.sheet) ?? { sheet: edit.sheet, patch: [] };
-				groups.set(edit.sheet, { ...group, patch: [...group.patch, edit.patch] });
-			}
-			const result = await host.saveXlsxCellEdits({
-				path: file.path,
-				expectedRevision: editInfo.revision,
-				sheets: [...groups.values()],
-			});
-			if (result.status === "saved") {
-				setEditInfo((current) => current ? { ...current, revision: result.revision } : current);
-				setPendingEdits(new Map());
-				setSaveMessage(t("spreadsheet.saveSuccess", { count: result.applied.length }));
-				try {
-					setSheets(parseWorkbook(await fetchFileBytes(file)));
-				} catch {
-					setSaveMessage(t("spreadsheet.savedRefreshFailed"));
+	// 挂载/卸载 Univer。依赖只包含"身份"变化（文件、语言、主题），
+	// 内容变化只更新 ref 与 dirty，绝不重建实例。
+	useEffect(() => {
+		if (status !== "ready" || !model) return;
+		let cancelled = false;
+		let handle: UniverHandle | null = null;
+		void (async () => {
+			try {
+				const mod: UniverModule = await import("./univer/editor");
+				if (cancelled || !containerRef.current) return;
+				handle = mod.mountUniverEditor({
+					container: containerRef.current,
+					snapshot: (snapshotRef.current ?? model.snapshot) as Parameters<UniverModule["mountUniverEditor"]>[0]["snapshot"],
+					locale,
+					dark,
+					editable: model.format === "xlsx" && !model.features.includes("stylesDropped"),
+					onContentChanged: () => {
+						// 变更即固化快照：保存与重挂都以最新内容为准。不触发任何 React 重挂。
+						snapshotRef.current = handle?.exportSnapshot() ?? snapshotRef.current;
+						dispatch({ type: "changed" });
+					},
+				});
+				if (cancelled) {
+					handle.dispose();
+					return;
 				}
-			} else if (result.status === "conflict") {
-				setNeedsReload(true);
-				setSaveMessage(result.message);
-			} else {
-				setSaveMessage(result.message);
+				editorRef.current = handle;
+				setEditorReady(true);
+			} catch (error) {
+				console.warn("[office-viewer] Univer 挂载失败", error);
+				if (!cancelled) setStatus("error");
 			}
+		})();
+		return () => {
+			cancelled = true;
+			editorRef.current = null;
+			setEditorReady(false);
+			handle?.dispose();
+		};
+	}, [status, model, locale, dark, dispatch]);
+
+	// 宿主容器真实尺寸变化时通知编辑器重算画布，保留选区/滚动。
+	useEffect(() => {
+		const container = containerRef.current;
+		if (!container || typeof ResizeObserver === "undefined") return;
+		let frame = 0;
+		const observer = new ResizeObserver(() => {
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				editorRef.current?.notifyResize();
+			});
+		});
+		observer.observe(container);
+		return () => {
+			observer.disconnect();
+			if (frame) cancelAnimationFrame(frame);
+		};
+	}, [status]);
+
+	const saveWorkbook = useCallback(async (mode: "overwrite" | "saveAs", fileName?: string): Promise<void> => {
+		const editor = editorRef.current;
+		if (!editor || !file.saveWorkbookBytes || !save.revision) return;
+		// stylesDropped（SheetJS 兼容读）意味着样式已经丢失，原位覆盖会把丢样式的结果写回源文件；
+		// 这种文件只允许另存为副本。
+		if (mode === "overwrite" && (!canSaveInPlace(save) || model?.features.includes("stylesDropped"))) return;
+		dispatch({ type: "save-started" });
+		try {
+			const snapshot = editor.exportSnapshot();
+			snapshotRef.current = snapshot;
+			// 有原始字节就走保真补丁：图表/drawing/样式等部件原样保留。
+			const bytes = model?.originalBytes
+				? patchWorkbook(model.originalBytes, snapshot).bytes
+				: await writeWorkbookModel(snapshot);
+			const result = await file.saveWorkbookBytes(bytes, { expectedRevision: save.revision, mode, fileName });
+			dispatch(saveResultToAction(result, { now: Date.now() }));
+			if (result.status === "conflict") warnConflict(result.message);
 		} catch (error) {
-			setSaveMessage(error instanceof Error ? error.message : String(error));
-		} finally {
-			setSaving(false);
+			dispatch({ type: "save-failed", message: error instanceof Error ? error.message : String(error) });
 		}
-	};
+	}, [file, save.revision, model, dispatch]);
+
+	// mod+s 走宿主快捷键作用域栈（禁止裸 keydown）。
+	const registerShortcutScope = useMemo(() => {
+		try {
+			const { ui } = getPluginCtx();
+			return ui.registerShortcutScope.bind(ui);
+		} catch {
+			return null;
+		}
+	}, []);
+	usePluginShortcutScope(registerShortcutScope, {
+		id: "spreadsheet-save",
+		kind: "surface",
+		enabled: () => status === "ready" && isDirty(save) && !isBusy(save) && Boolean(file.saveWorkbookBytes),
+		bindings: [
+			{
+				key: "mod+s",
+				run: () => {
+					void saveWorkbook("overwrite");
+				},
+			},
+		],
+	});
+
+	const writable = Boolean(
+		file.saveWorkbookBytes &&
+			save.revision &&
+			canSaveInPlace(save) &&
+			model?.format === "xlsx" &&
+			!model.features.includes("stylesDropped"),
+	);
+	const unsupported = model?.features ?? [];
+
+	const geometry = useMemo(
+		() => buildGeometry((model?.snapshot.sheets ?? {}) as Parameters<typeof buildGeometry>[0]),
+		[model],
+	);
+	const viewport = useViewport(editorRef, editorReady);
 
 	return (
-		<div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[var(--background)]">
-			{status === "ready" && sheets.length > 0 && (
-				<div className="flex min-h-10 shrink-0 items-center gap-2 border-b border-[var(--border)] px-3 py-1.5 text-[12px]">
-					<span className="min-w-0 flex-1 truncate text-[var(--muted-foreground)]">
-						{editInfo?.blockedReason ?? editUnavailable ?? t("spreadsheet.editHint")}
+		<div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--background)]">
+			{status === "ready" && (
+				<div className="flex h-10 shrink-0 items-center gap-2 border-b border-[var(--border)] px-3 py-1.5 text-[12px]">
+					<span className="min-w-0 flex-1 truncate text-[var(--muted-foreground)]" role="status">
+						{save.message ??
+							(unsupported.length > 0
+								? t("spreadsheet.unsupportedFeatures", { features: formatFeatures(unsupported, t) })
+								: file.saveWorkbookBytes
+									? null
+									: t("spreadsheet.editUnsupportedHost")) ??
+							t("spreadsheet.univerHint")}
 					</span>
-					{saveMessage && <span className="max-w-[40%] truncate text-[var(--muted-foreground)]" role="status">{saveMessage}</span>}
-					{needsReload && (
-						<Button type="button" variant="outline" size="xs" onClick={() => setReloadToken((value) => value + 1)}>
-							{t("spreadsheet.reload")}
-						</Button>
-					)}
-					{pendingEdits.size > 0 && !needsReload && (
-						<Button type="button" variant="ghost" size="xs" disabled={saving} onClick={() => setPendingEdits(new Map())}>
-							{t("spreadsheet.discard")}
+					{file.saveWorkbookBytes && isDirty(save) && (
+						<Button
+							type="button"
+							variant="outline"
+							size="xs"
+							disabled={isBusy(save) || !save.revision}
+							onClick={() => setSaveAsOpen(true)}
+						>
+							{t("spreadsheet.saveAs")}
 						</Button>
 					)}
 					<Button
 						type="button"
 						variant="primary"
 						size="xs"
-						disabled={!canEdit || saving || pendingEdits.size === 0}
-						onClick={() => void saveEdits()}
+						disabled={!writable || !isDirty(save) || isBusy(save)}
+						onClick={() => void saveWorkbook("overwrite")}
 					>
-						{saving ? t("spreadsheet.saving") : t("spreadsheet.save", { count: pendingEdits.size })}
+						{isBusy(save) ? t("spreadsheet.saving") : t("spreadsheet.saveAll")}
 					</Button>
 				</div>
 			)}
-			{status === "ready" && sheet && (
-				<VirtualSheet
-					sheet={sheet}
-					editedValues={editedValues}
-					editingDisabled={!canEdit || saving}
-					onCellEditCommit={handleCellEdit}
-				/>
+			{status === "ready" && (
+				<div className="univer-container relative min-h-0 min-w-0 w-full flex-1" data-testid="univer-container">
+					<div ref={containerRef} className="absolute inset-0" />
+					{editorReady && model && (
+						<ChartOverlay charts={model.charts} viewport={viewport} geometry={geometry} dark={dark} />
+					)}
+				</div>
 			)}
-			{status === "ready" && sheets.length > 0 && (
-				<SheetTabs sheets={sheets} activeSheet={activeSheet} onSelect={setActiveSheet} />
+			{saveAsOpen && (
+				<SaveAsDialog
+					defaultName={suggestSaveAsName(file.name)}
+					busy={isBusy(save)}
+					onSubmit={(name) => {
+						setSaveAsOpen(false);
+						void saveWorkbook("saveAs", name);
+					}}
+					onCancel={() => setSaveAsOpen(false)}
+					t={t}
+				/>
 			)}
 			{status === "loading" && (
 				<div className="absolute inset-0 bg-[var(--background)]">
@@ -201,79 +261,113 @@ export function SpreadsheetPreview({ file }: PluginFilePreviewProps): JSX.Elemen
 			)}
 			{status === "error" && (
 				<div className="absolute inset-0 bg-[var(--background)]">
-					<ErrorState message={t("spreadsheet.error")} />
+					<ErrorState message={save.message ?? t("spreadsheet.error")} />
 				</div>
 			)}
 		</div>
 	);
 }
 
-interface OfficeXlsxEditInfo {
-	revision: string;
-	sheetNames?: readonly string[];
-	blockedReason?: string;
-}
-
-interface CellPatch {
-	address: string;
-	value?: string | number | boolean | null;
-	formula?: string;
-	oldValue?: string | null;
-}
-
-interface OfficeXlsxSheetEdits {
-	sheet: string;
-	patch: CellPatch[];
-}
-
-interface OfficeXlsxEditHost {
-	readXlsxEditInfo(filePath: string): Promise<OfficeXlsxEditInfo>;
-	saveXlsxCellEdits(request: {
-		path: string;
-		expectedRevision: string;
-		sheets: readonly OfficeXlsxSheetEdits[];
-	}): Promise<
-		| { status: "saved"; revision: string; applied: readonly string[] }
-		| { status: "conflict" | "rejected"; revision?: string; message: string }
-	>;
-}
-
-interface PendingCellEdit {
-	sheet: string;
-	cellKey: string;
-	address: string;
-	patch: CellPatch;
-	display: string;
-}
-
-function getOfficeXlsxHost(): OfficeXlsxEditHost | undefined {
-	return (window as Window & { astravia?: { officeEdit?: OfficeXlsxEditHost } }).astravia?.officeEdit;
-}
-
-function toCellAddress(row: number, column: number): string {
-	let number = column + 1;
-	let letters = "";
-	while (number > 0) {
-		const remainder = (number - 1) % 26;
-		letters = String.fromCharCode(65 + remainder) + letters;
-		number = Math.floor((number - 1) / 26);
+function warnConflict(message: string): void {
+	try {
+		getPluginCtx().ui.notify({ message, variant: "warning" });
+	} catch {
+		// 状态条已有同样的文案，notify 不可用不影响主流程。
 	}
-	return `${letters}${row + 1}`;
 }
 
-function parseCellInput(input: string):
-	| { ok: true; patch: Pick<CellPatch, "value" | "formula">; display: string }
-	| { ok: false; message: string } {
-	if (input.length > 32767) return { ok: false, message: "单元格内容不能超过 32767 个字符。" };
-	if (input.startsWith("=")) {
-		if (input.slice(1).trim().length === 0) return { ok: false, message: "公式不能为空。" };
-		return { ok: true, patch: { formula: input.slice(1) }, display: input };
-	}
-	if (input === "") return { ok: true, patch: { value: null }, display: "" };
-	if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(input)) {
-		const number = Number(input);
-		if (!Number.isFinite(number)) return { ok: false, message: "数字超出可保存范围。" };
-		return { ok: true, patch: { value: number }, display: input };
-	}
-	return { ok: true, patch: { value: input }, display: input };
+interface SaveAsDialogProps {
+	defaultName: string;
+	busy: boolean;
+	onSubmit: (name: string) => void;
+	onCancel: () => void;
+	t: (key: string, params?: Record<string, string | number>) => string;
+}
+
+function SaveAsDialog({ defaultName, busy, onSubmit, onCancel, t }: SaveAsDialogProps): JSX.Element {
+	const [name, setName] = useState(defaultName);
+	return (
+		<div className="absolute inset-0 z-10 flex items-center justify-center bg-black/30" role="dialog" aria-modal="true">
+			<div className="w-80 rounded-lg border border-[var(--border)] bg-[var(--background)] p-4 shadow-lg">
+				<p className="mb-1 text-[13px] font-medium">{t("spreadsheet.saveAsTitle")}</p>
+				<p className="mb-2 text-[12px] text-[var(--muted-foreground)]">{t("spreadsheet.saveAsHint")}</p>
+				<input
+					className="mb-3 w-full rounded-md border border-[var(--border)] bg-transparent px-2 py-1.5 text-[13px] outline-none focus:border-[var(--primary)]"
+					value={name}
+					autoFocus
+					onChange={(event) => setName(event.target.value)}
+					onKeyDown={(event) => {
+						if (event.key === "Enter" && name.trim()) onSubmit(name.trim());
+						if (event.key === "Escape") onCancel();
+					}}
+				/>
+				<div className="flex justify-end gap-2">
+					<Button type="button" variant="ghost" size="xs" onClick={onCancel}>
+						{t("spreadsheet.cancel")}
+					</Button>
+					<Button
+						type="button"
+						variant="primary"
+						size="xs"
+						disabled={busy || !name.trim()}
+						onClick={() => onSubmit(name.trim())}
+					>
+						{t("spreadsheet.saveAsConfirm")}
+					</Button>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+/** 另存为默认名：原名-副本.xlsx，绝不默认覆盖原文件。 */
+export function suggestSaveAsName(name: string): string {
+	const dot = name.lastIndexOf(".");
+	const base = dot > 0 ? name.slice(0, dot) : name;
+	return `${base}-副本.xlsx`;
+}
+
+const FEATURE_KEYS: Record<string, string> = {
+	macros: "macros",
+	externalLinks: "externalLinks",
+	charts: "charts",
+	images: "images",
+	comments: "comments",
+	pivotTables: "pivotTables",
+	tables: "tables",
+	conditionalFormatting: "conditionalFormatting",
+	dataValidation: "dataValidation",
+	definedNames: "definedNames",
+	printSettings: "printSettings",
+	richText: "richText",
+	hyperlinks: "hyperlinks",
+	stylesDropped: "stylesDropped",
+};
+
+function formatFeatures(features: readonly string[], t: (key: string, params?: Record<string, string | number>) => string): string {
+	return features.map((feature) => t(`spreadsheet.feature.${FEATURE_KEYS[feature] ?? feature}`)).join("、");
+}
+
+function isHostDark(): boolean {
+	return document.documentElement.dataset.mode === "dark";
+}
+
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+	const digest = await crypto.subtle.digest("SHA-256", bytes);
+	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+type SaveDispatch = (action: SaveAction | { type: "reset" }) => void;
+
+function useSaveState(): [typeof INITIAL_SAVE_STATE, SaveDispatch] {
+	const [state, setState] = useState(INITIAL_SAVE_STATE);
+	const dispatchRef = useRef<SaveDispatch | null>(null);
+	dispatchRef.current ??= (action) => {
+		if (action.type === "reset") {
+			setState(INITIAL_SAVE_STATE);
+			return;
+		}
+		setState((current) => reduceSaveState(current, action));
+	};
+	return [state, dispatchRef.current];
 }

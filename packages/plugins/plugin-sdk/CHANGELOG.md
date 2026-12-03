@@ -4,6 +4,8 @@ All notable changes to `@astravia-org/plugin-sdk` are documented in this file.
 
 ## [Unreleased]
 
+- 文件预览 `PluginPreviewFile` 新增可选的 `saveWorkbookBytes(bytes, options)`，不新增清单字段，`pluginApiVersion` 不变。它面向电子表格预览这类「整份写回」的场景：宿主负责路径授权、打开时 revision 冲突检查、ZIP 可解析性与宏/外部链接拦截，并以同目录临时文件 + 原子 rename 落盘；插件只交字节与 revision，不再需要（也不可能）拿任意路径的写权限。`mode: "saveAs"` 落在原文件同目录并自动避让重名，原文件不会被触碰。旧宿主上该方法不存在，预览插件必须按可选处理并降级为只读，而不是报错或假装已保存。
+
 - `PluginModelDefinition.input` 可声明 `text` / `image`。Desktop 模型写入合同同步保留该字段，修复网关已声明图像输入但模型注册后仍退回纯文本的问题；省略时仍采用宿主默认，旧宿主可能清除该字段。
 
 - 底部面板实例新增 `useBottomPanel().openTerminal({ command, cwd?, label? })` 与 `revealInstance(instanceId)`，配套权限 `terminal.run`，要求 Plugin API `^2.8.0`。脚本运行器一类插件此前只能用 `command.spawn` 轮询 64KB 的输出尾巴：没有伪终端、不能输入、没有颜色，也不支持远程项目。现在由宿主开内置终端、把命令敲进用户的 shell，交互、分屏、关闭确认与远程终端都直接复用；命令只在终端首次启动时敲一次，重开会话不会重跑。
