@@ -179,6 +179,8 @@ describe("Desktop release workflow contracts", () => {
 		expect(JSON.stringify(commercialFeed)).toContain("merge-mac-update-metadata.mjs");
 		expect(JSON.stringify(commercialFeed)).toContain("publish-update-artifacts-r2.mjs");
 		expect(commercialFeed.environment).toBe("desktop-test");
+		const commercialPublish = commercialFeed.steps.find((step) => step.name === "Publish R2 update feed");
+		expect(commercialPublish.env.ASTRAVIA_R2_BUCKET).toBe("$" + "{{ secrets.ASTRAVIA_R2_BUCKET }}");
 
 		const website = jobs["publish-website"];
 		expect(website.needs).toEqual(["prepare", "publish-r2", "publish-r2-update-feed"]);
