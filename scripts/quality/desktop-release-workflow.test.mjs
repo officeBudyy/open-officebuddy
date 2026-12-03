@@ -229,12 +229,12 @@ describe("Desktop release workflow contracts", () => {
 		expect(jobs.build.environment).toContain("desktop-test");
 		expect(jobs.build.environment).toContain("desktop-production");
 		const summary = jobs.prepare.steps.find((step) => step.name === "Write resolved config to the job summary");
-        expect(summary.if).toBe("steps.scope.outputs.should-build == 'true'");
+		expect(summary.if).toBe("steps.scope.outputs.should-build == 'true'");
 		const buildCommand = jobs.build.steps.find((step) => step.name === "Build updater artifacts");
 		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("'test'");
 		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("'production'");
 		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("edition == 'enterprise-test'");
-        expect(resolveConfig.env.INPUT_CHANNEL).toBe("${{ github.event.inputs.channel }}");
+		expect(resolveConfig.env.INPUT_CHANNEL).toBe("$" + "{{ github.event.inputs.channel }}");
 		expect(jobs["publish-update-metadata"].uses).toBe("./.github/workflows/desktop-publish-update-metadata.yml");
 		const r2Workflow = parse(
 			readFileSync(join(import.meta.dirname, "../../.github/workflows/upload-release-to-r2.yml"), "utf8"),
