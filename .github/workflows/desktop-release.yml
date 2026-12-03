@@ -15,7 +15,7 @@ on:
         type: string
         required: false
       edition:
-        description: "enterprise-test publishes the commercial demo to GitHub Release, R2 stable feed, and the current website download page."
+        description: "enterprise-test selects the commercial build; choose stable below to publish it to R2 and the website."
         type: choice
         options: [open-source, enterprise-test]
         default: open-source
@@ -29,7 +29,7 @@ on:
         options: [default, "true", "false"]
         default: default
       channel:
-        description: "Use stable to publish. For enterprise-test, default is promoted to stable automatically; open-source default only builds."
+        description: "Use stable to publish; default only builds."
         type: choice
         options: [default, stable]
         default: default
@@ -100,7 +100,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_TYPE: ${{ github.ref_type }}
-          INPUT_CHANNEL: ${{ github.event.inputs.edition == 'enterprise-test' && github.event.inputs.channel == 'default' && 'stable' || github.event.inputs.channel }}
+          INPUT_CHANNEL: ${{ github.event.inputs.channel }}
           INPUT_CLOUD_ENABLED: ${{ github.event.inputs.edition == 'enterprise-test' && 'true' || 'false' }}
           INPUT_MARKETPLACE_REPOSITORY: ${{ github.event.inputs.marketplace_repository }}
           INPUT_MARKETPLACE_REF: ${{ github.event.inputs.marketplace_ref }}
@@ -136,7 +136,7 @@ jobs:
         run: echo "release-version=${BUILD_VERSION:-$(node -p "require('./apps/desktop/package.json').version")}" >> "${GITHUB_OUTPUT}"
 
       - name: Write resolved config to the job summary
-        if: steps.scope.outputs.should-build == 'true' && github.event.inputs.edition != 'enterprise-test'
+        if: steps.scope.outputs.should-build == 'true'
         env:
           OUTPUT_BUILD_VERSION: ${{ steps.config.outputs.build_version }}
           OUTPUT_CHANNEL: ${{ steps.config.outputs.channel }}
