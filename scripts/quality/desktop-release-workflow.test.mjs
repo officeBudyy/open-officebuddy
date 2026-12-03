@@ -181,6 +181,8 @@ describe("Desktop release workflow contracts", () => {
 		expect(commercialFeed.environment).toBe("desktop-test");
 		const commercialPublish = commercialFeed.steps.find((step) => step.name === "Publish R2 update feed");
 		expect(commercialPublish.env.ASTRAVIA_R2_BUCKET).toBe("$" + "{{ secrets.ASTRAVIA_R2_BUCKET }}");
+		expect(commercialPublish.env.ASTRAVIA_R2_PREFIX).toContain("'desktop/stable'");
+		expect(commercialPublish.env.ASTRAVIA_UPDATE_URL).toContain("'https://dl.officebuddy.site/desktop/stable'");
 
 		const website = jobs["publish-website"];
 		expect(website.needs).toEqual(["prepare", "publish-r2", "publish-r2-update-feed"]);

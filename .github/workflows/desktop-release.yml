@@ -487,8 +487,8 @@ jobs:
           ASTRAVIA_R2_ACCESS_KEY_ID: ${{ secrets.ASTRAVIA_R2_ACCESS_KEY_ID }}
           ASTRAVIA_R2_SECRET_ACCESS_KEY: ${{ secrets.ASTRAVIA_R2_SECRET_ACCESS_KEY }}
           ASTRAVIA_R2_BUCKET: ${{ secrets.ASTRAVIA_R2_BUCKET }}
-          ASTRAVIA_R2_PREFIX: ${{ vars.ASTRAVIA_R2_PREFIX_STABLE }}
-          ASTRAVIA_UPDATE_URL: ${{ vars.ASTRAVIA_UPDATE_URL_STABLE }}
+          ASTRAVIA_R2_PREFIX: ${{ vars.ASTRAVIA_R2_PREFIX_STABLE || vars.ASTRAVIA_R2_PREFIX || 'desktop/stable' }}
+          ASTRAVIA_UPDATE_URL: ${{ vars.ASTRAVIA_UPDATE_URL_STABLE || vars.ASTRAVIA_UPDATE_URL || 'https://dl.officebuddy.site/desktop/stable' }}
           ASTRAVIA_UPDATE_PROVIDER: generic
         run: node scripts/publish-update-artifacts-r2.mjs
 
