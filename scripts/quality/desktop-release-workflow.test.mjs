@@ -164,7 +164,7 @@ describe("Desktop release workflow contracts", () => {
 		expect(parsedWorkflow.concurrency.group).toBe("desktop-release");
 		expect(parsedWorkflow.concurrency["cancel-in-progress"]).toBe(false);
 		const r2 = jobs["publish-r2"];
-		expect(r2.needs).toEqual(["prepare", "build", "publish-update-metadata"]);
+		expect(r2.needs).toEqual(["prepare", "build"]);
 		expect(r2.uses).toBe("./.github/workflows/upload-release-to-r2.yml");
 		expect(r2.with.version).toBe("$" + "{{ needs.prepare.outputs.release-version }}");
 		expect(r2.with.patterns).toBe("*.AppImage,*.blockmap,*.deb,*.dmg,*.exe,*.msi,*.rpm,*.zip");
@@ -174,7 +174,8 @@ describe("Desktop release workflow contracts", () => {
 
 		const commercialFeed = jobs["publish-r2-update-feed"];
 		expect(commercialFeed.needs).toEqual(["prepare", "build", "publish-r2"]);
-		expect(commercialFeed.if).toContain("release_target == 'r2'");
+		expect(commercialFeed.if).toContain("cloud_enabled == 'true'");
+		expect(commercialFeed.if).toContain("channel == 'stable'");
 		expect(JSON.stringify(commercialFeed)).toContain("merge-mac-update-metadata.mjs");
 		expect(JSON.stringify(commercialFeed)).toContain("publish-update-artifacts-r2.mjs");
 		expect(commercialFeed.environment).toBe("desktop-test");
@@ -234,7 +235,10 @@ describe("Desktop release workflow contracts", () => {
 		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("'test'");
 		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("'production'");
 		expect(buildCommand.env.ASTRAVIA_BUILD_ENV).toContain("edition == 'enterprise-test'");
-		expect(resolveConfig.env.INPUT_CHANNEL).toBe("$" + "{{ github.event.inputs.channel }}");
+		expect(resolveConfig.env.INPUT_CHANNEL).toBe("$" + "{{ inputs.channel }}");
+		expect(resolveConfig.env.INPUT_RELEASE_TARGET).toContain("inputs.edition == 'enterprise-test'");
+		expect(workflow).not.toContain("github.event.inputs");
+		expect(parse(workflow).on.push).toBeUndefined();
 		expect(jobs["publish-update-metadata"].uses).toBe("./.github/workflows/desktop-publish-update-metadata.yml");
 		const r2Workflow = parse(
 			readFileSync(join(import.meta.dirname, "../../.github/workflows/upload-release-to-r2.yml"), "utf8"),
@@ -382,7 +386,7 @@ describe("Desktop release workflow contracts", () => {
 		expect(packagedSmokeJob).toContain("cache-dependency-path: apps/im-gateway/go.sum");
 	});
 
-	it("uses the same GitHub publish jobs for tagged and manually dispatched stable releases", () => {
+	it("uses the same GitHub publish jobs for manually dispatched stable releases", () => {
 		const inputs = parse(workflow).on.workflow_dispatch.inputs;
 		expect(inputs.channel.options).toEqual(["default", "stable"]);
 		expect(inputs.build_version).toBeUndefined();
@@ -419,10 +423,10 @@ describe("Desktop release workflow contracts", () => {
 		expect(timeout).toBeGreaterThanOrEqual(120);
 	});
 
-	it("publishes stable desktop artifacts to GitHub Release before mirroring them to R2", () => {
+	it("publishes stable desktop artifacts to R2 before deploying and pruning", () => {
 		expect(workflow).toContain("- name: Add installers to GitHub Release");
-		expect(workflow).toContain("needs.prepare.outputs.channel != 'test'");
-		expect(jobs["publish-r2"].needs).toContain("publish-update-metadata");
+		expect(workflow).toContain("needs.prepare.outputs.channel == 'stable'");
+		expect(jobs["publish-r2"].needs).not.toContain("publish-update-metadata");
 		expect(jobs["prune-r2"].needs).toContain("deploy-website");
 		expect(jobs["prune-r2"].with.prune_previous_versions).toBe(true);
 	});

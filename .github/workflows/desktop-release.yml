@@ -1,9 +1,6 @@
 name: desktop-release
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       marketplace_repository:
@@ -41,8 +38,8 @@ on:
 permissions:
   contents: read
 
-# 一次稳定版发布包含 R2 镜像、官网切换和旧版清理，整条链路必须跨 tag 串行；否则较新
-# 版本可能在较旧版本部署官网前把它的目录删除，最终官网会指向已经不存在的包。
+# 一次稳定版发布包含 R2 镜像、官网切换和旧版清理，整条链路必须串行；否则较新版本
+# 可能在较旧版本部署官网前把它的目录删除，最终官网会指向已经不存在的包。
 concurrency:
   group: desktop-release
   cancel-in-progress: false
@@ -52,7 +49,7 @@ jobs:
     name: resolve desktop release scope
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.edition == 'enterprise-test' && 'desktop-test' || 'desktop-production' }}
+    environment: ${{ inputs.edition == 'enterprise-test' && 'desktop-test' || 'desktop-production' }}
     outputs:
       should-build: ${{ steps.scope.outputs.should-build }}
       should-publish: ${{ steps.config.outputs.should_publish }}
@@ -100,17 +97,17 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_TYPE: ${{ github.ref_type }}
-          INPUT_CHANNEL: ${{ github.event.inputs.channel }}
-          INPUT_CLOUD_ENABLED: ${{ github.event.inputs.edition == 'enterprise-test' && 'true' || 'false' }}
-          INPUT_MARKETPLACE_REPOSITORY: ${{ github.event.inputs.marketplace_repository }}
-          INPUT_MARKETPLACE_REF: ${{ github.event.inputs.marketplace_ref }}
-          INPUT_NOTES: ${{ github.event.inputs.notes }}
-          INPUT_RELEASE_TARGET: ${{ github.event.inputs.edition == 'enterprise-test' && 'r2' || 'github' }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_CLOUD_ENABLED: ${{ inputs.edition == 'enterprise-test' && 'true' || 'false' }}
+          INPUT_MARKETPLACE_REPOSITORY: ${{ inputs.marketplace_repository }}
+          INPUT_MARKETPLACE_REF: ${{ inputs.marketplace_ref }}
+          INPUT_NOTES: ${{ inputs.notes }}
+          INPUT_RELEASE_TARGET: ${{ inputs.edition == 'enterprise-test' && 'r2' || 'github' }}
           INPUT_SERVER_URL: ${{ vars.ASTRAVIA_SERVER_URL }}
           INPUT_SITE_URL: ${{ vars.ASTRAVIA_SITE_URL }}
-          INPUT_UPDATE_URL: ${{ github.event.inputs.edition == 'enterprise-test' && (vars.ASTRAVIA_UPDATE_URL_STABLE || vars.ASTRAVIA_UPDATE_URL || 'https://dl.officebuddy.site/desktop/stable') || vars.ASTRAVIA_UPDATE_URL }}
-          INPUT_SPEECH_INPUT: ${{ github.event.inputs.speech_input }}
-          INPUT_TENANT: ${{ github.event.inputs.tenant }}
+          INPUT_UPDATE_URL: ${{ inputs.edition == 'enterprise-test' && (vars.ASTRAVIA_UPDATE_URL_STABLE || vars.ASTRAVIA_UPDATE_URL || 'https://dl.officebuddy.site/desktop/stable') || vars.ASTRAVIA_UPDATE_URL }}
+          INPUT_SPEECH_INPUT: ${{ inputs.speech_input }}
+          INPUT_TENANT: ${{ inputs.tenant }}
           VAR_CLOUD_ENABLED: "false"
           VAR_MARKETPLACE_REPOSITORY: ${{ vars.ASTRAVIA_OPEN_MARKETPLACE_REPOSITORY }}
           VAR_MARKETPLACE_REF: ${{ vars.ASTRAVIA_OPEN_MARKETPLACE_REF }}
@@ -214,7 +211,7 @@ jobs:
     # macOS 发布构建要对内置 node/python 运行时和各个 sidecar 二进制逐个签名再上传
     # 公证，比未签名构建多出 10~30 分钟。
     timeout-minutes: 120
-    environment: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.edition == 'enterprise-test' && 'desktop-test' || 'desktop-production' }}
+    environment: ${{ inputs.edition == 'enterprise-test' && 'desktop-test' || 'desktop-production' }}
     # 每个平台构建完直接把安装包追加到 GitHub Release，需要写 Release 的权限。
     permissions:
       contents: write
@@ -374,7 +371,7 @@ jobs:
         env:
           # Internal enterprise builds may use the current development HTTP endpoints.
           # The default channel is build-only; no installer/feed/website is published.
-          ASTRAVIA_BUILD_ENV: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.edition == 'enterprise-test' && 'test' || 'production' }}
+          ASTRAVIA_BUILD_ENV: ${{ inputs.edition == 'enterprise-test' && 'test' || 'production' }}
           # 由 prepare 解析：dispatch 表单 > 当前选中的 GitHub Environment / 仓库 Variables。
           # fork 不配任何值就得到开源版。空 optional 键不会写入 GITHUB_ENV。
           ASTRAVIA_UPDATE_GITHUB_OWNER: ${{ github.repository_owner }}
@@ -438,16 +435,16 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.release-version }}
 
-  # 官网下载按钮指向 R2 直链。GitHub Release 完整发布并校验更新清单后，再把桌面安装包
-  # 镜像到版本目录；旧目录要等官网切换成功后再删。
+  # 官网下载按钮指向 R2 直链。所有平台构建完成并上传 Release 后，把桌面安装包镜像到
+  # 版本目录；旧目录要等官网切换成功后再删。
   publish-r2:
     name: publish installers → R2
-    needs: [prepare, build, publish-update-metadata]
-    if: always() && needs.prepare.result == 'success' && needs.build.result == 'success' && (needs.prepare.outputs.release_target == 'r2' || needs['publish-update-metadata'].result == 'success') && needs.prepare.outputs.should-publish == 'true' && needs.prepare.outputs.channel != 'test'
+    needs: [prepare, build]
+    if: needs.prepare.result == 'success' && needs.build.result == 'success' && needs.prepare.outputs.should-publish == 'true' && needs.prepare.outputs.channel == 'stable'
     uses: ./.github/workflows/upload-release-to-r2.yml
     with:
       version: ${{ needs.prepare.outputs.release-version }}
-      # 同一个 tag 的 Release 上还可能挂着手机端 IPA / APK。这里只同步桌面格式，
+      # 同一个版本的 Release 上还可能挂着手机端 IPA / APK。这里只同步桌面格式，
       # 避免把手机安装包复制进 app/v<version>/。
       patterns: "*.AppImage,*.blockmap,*.deb,*.dmg,*.exe,*.msi,*.rpm,*.zip"
       retention_group: desktop-app
@@ -457,7 +454,7 @@ jobs:
   publish-r2-update-feed:
     name: publish commercial update feed → R2
     needs: [prepare, build, publish-r2]
-    if: needs.prepare.outputs.should-publish == 'true' && needs.prepare.outputs.release_target == 'r2' && needs.prepare.outputs.channel != 'test'
+    if: always() && needs.prepare.result == 'success' && needs.build.result == 'success' && needs['publish-r2'].result == 'success' && needs.prepare.outputs.cloud_enabled == 'true' && needs.prepare.outputs.channel == 'stable'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: desktop-test
@@ -495,12 +492,12 @@ jobs:
           ASTRAVIA_UPDATE_PROVIDER: generic
         run: node scripts/publish-update-artifacts-r2.mjs
 
-  # 把官网 5 个版本字段推到发布分支并开 PR。分支由 CI 拥有，和 tag 一一对应，
+  # 把官网 5 个版本字段推到发布分支并开 PR。分支由 CI 拥有，和版本一一对应，
   # 重跑就覆盖；PR 与上线分支都以仓库默认分支为基线，不假设存在 dev。
   publish-website:
     name: prepare website release branches
     needs: [prepare, publish-r2, publish-r2-update-feed]
-    if: always() && needs.prepare.result == 'success' && needs.publish-r2.result == 'success' && (needs.prepare.outputs.release_target == 'github' || needs['publish-r2-update-feed'].result == 'success') && needs.prepare.outputs.should-publish == 'true' && needs.prepare.outputs.channel != 'test'
+    if: always() && needs.prepare.result == 'success' && needs.publish-r2.result == 'success' && (needs.prepare.outputs.cloud_enabled != 'true' || needs['publish-r2-update-feed'].result == 'success') && needs.prepare.outputs.should-publish == 'true' && needs.prepare.outputs.channel == 'stable'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -588,7 +585,7 @@ jobs:
   deploy-website:
     name: deploy website → Aliyun
     needs: [prepare, publish-website]
-    if: always() && needs.prepare.result == 'success' && needs['publish-website'].result == 'success' && needs.prepare.outputs.should-publish == 'true' && (needs.prepare.outputs.release_target == 'github' || needs.prepare.outputs.release_target == 'r2') && needs.prepare.outputs.channel != 'test'
+    if: needs.prepare.result == 'success' && needs['publish-website'].result == 'success' && needs.prepare.outputs.should-publish == 'true' && needs.prepare.outputs.channel == 'stable'
     permissions:
       contents: read
     uses: ./.github/workflows/deploy-website.yml
@@ -601,7 +598,7 @@ jobs:
   prune-r2:
     name: prune previous desktop versions from R2
     needs: [prepare, deploy-website]
-    if: needs.prepare.outputs.should-publish == 'true' && (needs.prepare.outputs.release_target == 'github' || needs.prepare.outputs.release_target == 'r2') && needs.prepare.outputs.channel != 'test'
+    if: needs.prepare.result == 'success' && needs.deploy-website.result == 'success' && needs.prepare.outputs.should-publish == 'true' && needs.prepare.outputs.channel == 'stable'
     uses: ./.github/workflows/upload-release-to-r2.yml
     with:
       version: ${{ needs.prepare.outputs.release-version }}
