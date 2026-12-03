@@ -1,5 +1,5 @@
-import { execFileSync, execSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { execFileSync, execSync, spawn } from "node:child_process";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -10,6 +10,13 @@ const buildStageDir = join(tmpdir(), "astravia-desktop-build");
 const builderConfigPath = join(buildStageDir, "electron-builder.json");
 const runtimeCoreLinuxSandboxDir = join(import.meta.dirname, "..", "..", "..", "packages", "runtime-core", "sandbox", "linux");
 const buildInnoInstallerPath = join(import.meta.dirname, "build-inno-installer.mjs");
+const releaseDir = join(import.meta.dirname, "..", "release");
+
+// dmgbuild 挂载临时卷后被 Spotlight / DiskArbitration 抢占，detach 偶发 Resource busy。
+// 这是 GitHub macOS runner 的已知抖动（与产品代码无关），只对这一类错误重试。
+const MAC_DMG_TRANSIENT_ERROR = /Unable to detach device cleanly|couldn't eject|Resource busy|DiskArbitration|drive not detached/i;
+const MAC_DMG_MAX_ATTEMPTS = 3;
+const MAC_DMG_RETRY_DELAY_MS = 5000;
 
 const platformArgMap = {
 	linux: "--linux",
@@ -147,7 +154,53 @@ export function resolveElectronBuilderPublishMode(explicitMode) {
 	return publishMode;
 }
 
-function main() {
+/** 用 spawn 保留实时日志，同时捕获 stderr 供错误分类（execFileSync 拿不到输出）。 */
+function runElectronBuilder(args) {
+	return new Promise((resolve, reject) => {
+		const child = spawn("bunx", args, { stdio: ["ignore", "inherit", "pipe"] });
+		let stderr = "";
+		child.stderr.on("data", (chunk) => {
+			const text = String(chunk);
+			stderr += text;
+			process.stderr.write(text);
+		});
+		child.on("error", reject);
+		child.on("close", (code) => {
+			if (code === 0) resolve();
+			else reject(Object.assign(new Error(`electron-builder exited with code ${code}`), { stderr }));
+		});
+	});
+}
+
+export function isMacDmgTransientFailure(error) {
+	return MAC_DMG_TRANSIENT_ERROR.test(error?.stderr ?? "");
+}
+
+/** 重试前清掉上一次留下的半成品 dmg/blockmap，避免把损坏的镜像带进下一轮。 */
+function removePartialDmgArtifacts() {
+	if (!existsSync(releaseDir)) return;
+	for (const entry of readdirSync(releaseDir)) {
+		if (/\.dmg(\.blockmap)?$/.test(entry)) rmSync(join(releaseDir, entry), { force: true });
+	}
+}
+
+async function runElectronBuilderWithMacDmgRetry(args) {
+	for (let attempt = 1; attempt <= MAC_DMG_MAX_ATTEMPTS; attempt += 1) {
+		try {
+			await runElectronBuilder(args);
+			return;
+		} catch (error) {
+			if (attempt === MAC_DMG_MAX_ATTEMPTS || !isMacDmgTransientFailure(error)) throw error;
+			console.log(
+				`[run-electron-builder] macOS DMG 卷卸载抖动，清理半成品后重试 ${attempt + 1}/${MAC_DMG_MAX_ATTEMPTS}...`,
+			);
+			removePartialDmgArtifacts();
+			await new Promise((resolve) => setTimeout(resolve, MAC_DMG_RETRY_DELAY_MS * attempt));
+		}
+	}
+}
+
+async function main() {
 	assertBuildStageExists();
 	const cliOptions = parseCliOptions(process.argv.slice(2));
 
@@ -189,6 +242,8 @@ function main() {
 		execSync(command, {
 			stdio: "inherit",
 		});
+	} else if (platform === "mac" && electronBuilderTargets.some((target) => target.toLowerCase() === "dmg")) {
+		await runElectronBuilderWithMacDmgRetry(args);
 	} else {
 		execFileSync("bunx", args, {
 			stdio: "inherit",
@@ -204,4 +259,9 @@ function main() {
 	}
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+	main().catch((error) => {
+		console.error(error);
+		process.exitCode = 1;
+	});
+}

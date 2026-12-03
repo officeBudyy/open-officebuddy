@@ -4,6 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { LINUX_PACKAGE_METADATA, LINUX_RELEASE_TARGETS } from "./linux-packaging-contract.mjs";
 import {
+	isMacDmgTransientFailure,
 	resolveDefaultTargets,
 	resolveElectronBuilderPublishMode,
 	resolveElectronBuilderTargets,
@@ -56,6 +57,19 @@ test("package scripts can build every Linux format independently", async () => {
 			`cross-env ASTRAVIA_BUILD_ENV=test bun run ${scriptName}`,
 		);
 	}
+});
+
+test("macOS DMG detach flake is classified as retryable, real build failures are not", () => {
+	const flake = (stderr) => Object.assign(new Error("electron-builder exited with code 1"), { stderr });
+	assert.equal(
+		isMacDmgTransientFailure(flake('dmgbuild.core.DMGError: Unable to detach device cleanly: hdiutil: couldn\'t eject "disk2" - Resource busy')),
+		true,
+	);
+	assert.equal(isMacDmgTransientFailure(flake("hdiutil: create failed - Resource busy")), true);
+	assert.equal(isMacDmgTransientFailure(flake("hdiutil: detach: timeout for DiskArbitration expired")), true);
+	assert.equal(isMacDmgTransientFailure(flake("ENOENT: no such file or directory")), false);
+	assert.equal(isMacDmgTransientFailure(flake("error TS1234: type mismatch in src/")), false);
+	assert.equal(isMacDmgTransientFailure(new Error("plain failure without stderr")), false);
 });
 
 test("package scripts can build every Windows format independently", async () => {
