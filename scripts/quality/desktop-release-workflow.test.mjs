@@ -43,7 +43,6 @@ describe("Desktop release workflow contracts", () => {
 			"build",
 			"publish-update-metadata",
 			"publish-r2",
-			"publish-r2-update-feed",
 			"publish-website",
 			"deploy-website",
 			"prune-r2",
@@ -172,21 +171,11 @@ describe("Desktop release workflow contracts", () => {
 		expect(r2.with.retention_group).toBe("desktop-app");
 		expect(r2.secrets).toBe("inherit");
 
-		const commercialFeed = jobs["publish-r2-update-feed"];
-		expect(commercialFeed.needs).toEqual(["prepare", "build", "publish-r2"]);
-		expect(commercialFeed.if).toContain("cloud_enabled == 'true'");
-		expect(commercialFeed.if).toContain("channel == 'stable'");
-		expect(JSON.stringify(commercialFeed)).toContain("merge-mac-update-metadata.mjs");
-		expect(JSON.stringify(commercialFeed)).toContain("publish-update-artifacts-r2.mjs");
-		expect(commercialFeed.environment).toBe("desktop-test");
-		const commercialPublish = commercialFeed.steps.find((step) => step.name === "Publish R2 update feed");
-		expect(commercialPublish.env.ASTRAVIA_R2_BUCKET).toBe("$" + "{{ secrets.ASTRAVIA_R2_BUCKET }}");
-		expect(commercialPublish.env.ASTRAVIA_R2_PREFIX).toContain("'desktop/stable'");
-		expect(commercialPublish.env.ASTRAVIA_UPDATE_URL).toContain("'https://dl.officebuddy.site/desktop/stable'");
+		expect(jobs["publish-r2-update-feed"]).toBeUndefined();
 
 		const website = jobs["publish-website"];
-		expect(website.needs).toEqual(["prepare", "publish-r2", "publish-r2-update-feed"]);
-		expect(website.if).toContain("publish-r2-update-feed");
+		expect(website.needs).toEqual(["prepare", "publish-r2"]);
+		expect(website.if).not.toContain("publish-r2-update-feed");
 		expect(JSON.stringify(website)).toContain("bump-website-version.mjs");
 		const websiteCheckout = website.steps.find((step) => step.uses === "actions/checkout@v4");
 		expect(websiteCheckout.with.ref).toBe("$" + "{{ github.event.repository.default_branch }}");
