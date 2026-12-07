@@ -24,6 +24,7 @@ export const CODING_AGENT_BUILT_IN_TOOL_NAMES = [
 	"current_time",
 	"progress",
 	"kb_write_page",
+	"kb_search",
 	"kb_filter_by_tags",
 	"kb_list_available_tags",
 ] as const;

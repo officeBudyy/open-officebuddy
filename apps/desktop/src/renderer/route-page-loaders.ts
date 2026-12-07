@@ -31,6 +31,10 @@ export const loadKnowledgeBasePage = async () => ({
 	default: (await import("./domains/knowledge-base/components/KnowledgeBasePage")).KnowledgeBasePage,
 });
 
+export const loadLibraryPage = async () => ({
+	default: (await import("./domains/library/components/LibraryPage")).LibraryPage,
+});
+
 export const loadScenesPage = async () => ({
 	default: (await import("./domains/skills/components/ScenesPage")).ScenesPage,
 });

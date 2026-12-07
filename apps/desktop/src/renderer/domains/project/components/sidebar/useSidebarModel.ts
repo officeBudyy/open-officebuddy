@@ -60,8 +60,13 @@ const BUILTIN_NAV_ITEMS = [
 		type: "route",
 		path: "/knowledge" as const,
 		labelKey: "sidebar.nav.knowledge",
-		icon: "icon-[solar--library-linear]",
-		badgeKey: "sidebar.nav.betaBadge",
+		icon: "icon-[solar--book-linear]",
+	},
+	{
+		type: "route",
+		path: "/library" as const,
+		labelKey: "sidebar.nav.library",
+		icon: "icon-[solar--folder-with-files-linear]",
 	},
 	{
 		type: "route",
@@ -278,7 +283,9 @@ export function useSidebarModel({
 					item,
 					t(item.labelKey),
 					currentPath,
-					"badgeKey" in item ? { kind: "text", text: t(item.badgeKey) } : undefined,
+						"badgeKey" in item && item.badgeKey === "sidebar.nav.betaBadge"
+							? { kind: "text", text: t("sidebar.nav.betaBadge") }
+							: undefined,
 				),
 			),
 			// sidebar:false 的视图不占导航位，只在「设置 → 更多选项」里出现。

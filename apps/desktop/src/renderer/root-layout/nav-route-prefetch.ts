@@ -5,6 +5,7 @@ import {
 	loadAutomationPage,
 	loadBatchTasksPage,
 	loadKnowledgeBasePage,
+	loadLibraryPage,
 	loadNewSessionPage,
 	loadPluginWorkspaceViewRoute,
 	loadScenesPage,
@@ -30,6 +31,8 @@ export function navItemPageLoader(item: SidebarNavItem): PageLoader | null {
 			return loadBatchTasksPage;
 		case "/knowledge":
 			return loadKnowledgeBasePage;
+		case "/library":
+			return loadLibraryPage;
 		case "/scenes":
 			return loadScenesPage;
 		default:

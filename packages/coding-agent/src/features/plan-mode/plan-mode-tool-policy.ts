@@ -27,6 +27,7 @@ const READ_ONLY_TOOL_NAMES: ReadonlySet<string> = new Set([
 	"todo",
 	"invoke_skill",
 	"ask_user_question",
+	"kb_search",
 	"kb_filter_by_tags",
 	"kb_list_available_tags",
 	"task_output",

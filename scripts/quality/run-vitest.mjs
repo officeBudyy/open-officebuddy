@@ -11,6 +11,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ensureNodeNative } from "./ensure-node-native.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptDir, "..", "..");
@@ -55,9 +56,20 @@ if (!existsSync(vitestEntry)) {
 	throw new Error(`Vitest entry was not found at ${vitestEntry}. Run bun install first.`);
 }
 
-const result = spawnSync(findNode(), [vitestEntry, ...process.argv.slice(2)], {
+const nodeCommand = findNode();
+const testArgs = process.argv.slice(2);
+const knowledgeTestsRequested =
+	process.env.ASTRAVIA_KB_NATIVE_ISOLATION === "1" ||
+	process.cwd().includes("runtime-knowledge") ||
+	testArgs.some((arg) => arg.includes("runtime-knowledge"));
+const env = { ...process.env };
+if (knowledgeTestsRequested) {
+	env.ASTRAVIA_KB_BETTER_SQLITE3_PATH = ensureNodeNative(nodeCommand);
+}
+
+const result = spawnSync(nodeCommand, [vitestEntry, ...testArgs], {
 	cwd: process.cwd(),
-	env: process.env,
+	env,
 	stdio: "inherit",
 	shell: false,
 });

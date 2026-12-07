@@ -333,6 +333,46 @@ describe("plugin agent preset reconcile", () => {
 		expect(claimed?.name).toBe("设计师");
 	});
 
+	it("claims the provider profile before a user clone with the same blueprint", () => {
+		const providerProfile: AgentTeamDocument["agents"][number] = {
+			id: "existing-provider-profile",
+			revision: 1,
+			name: "设计师",
+			description: "旧版插件档案",
+			mentionHandle: "designer",
+			blueprintId: BLUEPRINT_ID,
+			abilities: { selectionMode: "all", skills: [], mcpServers: [], plugins: [] },
+			scope: { kind: "library" },
+			source: { kind: "plugin", pluginId: PLUGIN_ID },
+			createdAt: 1,
+			updatedAt: 1,
+		};
+		const userClone: AgentTeamDocument["agents"][number] = {
+			...providerProfile,
+			id: "user-clone",
+			name: "财务主管",
+			description: "用户复制的智能体",
+			mentionHandle: "agent-7",
+			source: undefined,
+		};
+
+		const result = reconcilePluginAgentPresets({
+			document: { ...baseDocument(), agents: [userClone, providerProfile] },
+			agents: [agentPreset],
+			teams: [],
+		});
+
+		if (!result) throw new Error("expected a reconcile result");
+		const provider = result.document.agents.find((agent) => agent.id === providerProfile.id);
+		const clone = result.document.agents.find((agent) => agent.id === userClone.id);
+		expect(provider?.source).toEqual({ kind: "plugin", pluginId: PLUGIN_ID, nameKey: "agent.designer.name" });
+		expect(provider?.mentionHandle).toBe("designer");
+		expect(clone?.mentionHandle).toBe("agent-7");
+		expect(new Set(result.document.agents.map((agent) => agent.mentionHandle)).size).toBe(
+			result.document.agents.length,
+		);
+	});
+
 	it("skips a team whose member profiles cannot be resolved", () => {
 		const result = reconcilePluginAgentPresets({ document: baseDocument(), agents: [], teams: [teamPreset] });
 		expect(result).toBeUndefined();

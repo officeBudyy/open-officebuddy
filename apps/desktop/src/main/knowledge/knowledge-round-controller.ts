@@ -6,6 +6,7 @@ import type {
 	KnowledgeProcessingUsage,
 } from "@astravia/coding-agent/composition";
 import { CODING_AGENT_KNOWLEDGE_PROCESSING_GUIDE } from "@astravia/coding-agent/composition";
+import type { EmbeddingProvider } from "@astravia/runtime-knowledge";
 import * as knowledge from "@astravia/runtime-knowledge";
 import { createAsyncExecutionGate } from "@astravia/runtime-tools";
 
@@ -47,6 +48,8 @@ export interface KnowledgeRoundControllerOptions {
 	readonly sessionCwd: string;
 	readonly sessionDir: string;
 	readonly effects: KnowledgeRoundEffects;
+	/** 每轮读取最新配置；未配置时索引保持纯 FTS5 模式。 */
+	readonly getEmbeddingProvider?: () => Promise<EmbeddingProvider | undefined>;
 	readonly rawsLock: KnowledgeRoundRawsLock;
 	readonly temporaryDirectory: KnowledgeRoundTemporaryDirectory;
 	readonly logger: KnowledgeRoundLogger;
@@ -130,6 +133,16 @@ export class KnowledgeRoundController {
 			const prepared = await knowledge.prepareRound(root, now);
 
 			if (knowledge.isEmptyDiff(prepared.diff) && prepared.toReap.length === 0) {
+				// 即使 raws 没有变化，索引文件也可能是首次初始化、被删除或损坏；
+				// 无变更轮次仍需把当前 wiki 同步到 SQLite。
+				try {
+					const indexResult = await knowledge.syncKnowledgeIndexes(root, {
+						embeddingProvider: await this.options.getEmbeddingProvider?.(),
+					});
+					this.logRecoveredIndex(indexResult);
+				} catch (error) {
+					this.options.logger.warn(`knowledge index sync degraded: ${errorMessage(error)}`);
+				}
 				this.scheduleCurrentSnapshot();
 				return { skipped: true };
 			}
@@ -151,6 +164,20 @@ export class KnowledgeRoundController {
 				const attempted = knowledge.attemptedFiles(prepared.diff);
 				await knowledge.reconcileRoundFailures(root, attempted, now);
 				this.scheduleProcessingOutcome(root, attempted);
+				// 索引是 wiki 的派生层：失败只记日志，不阻塞加工轮次（可随时从 raws/wiki 重建）。
+				try {
+					const indexResult = await knowledge.syncKnowledgeIndexes(root, {
+						embeddingProvider: await this.options.getEmbeddingProvider?.(),
+					});
+					this.logRecoveredIndex(indexResult);
+					this.options.logger.info(
+						`knowledge index sync: docs=${indexResult.documents} versions=${indexResult.newVersions} ` +
+							`blocks=${indexResult.blocks} moved=${indexResult.moved} deleted=${indexResult.deleted} ` +
+							`issues=${indexResult.issues.length}`,
+					);
+				} catch (error) {
+					this.options.logger.warn(`knowledge index sync degraded: ${errorMessage(error)}`);
+				}
 			}
 			this.scheduleCurrentSnapshot();
 			this.options.effects.statusesChanged();
@@ -222,6 +249,15 @@ export class KnowledgeRoundController {
 				this.snapshotRunning = false;
 			}
 		})();
+	}
+
+	/** 索引数据库损坏被自动备份重建时记一条告警，便于排查“检索结果变少”一类反馈。 */
+	private logRecoveredIndex(result: knowledge.IndexSyncResult): void {
+		if (!result.recovered) return;
+		this.options.logger.warn(
+			`knowledge index recovered from ${result.recovered.kind}: ${result.recovered.message}` +
+				(result.recovered.backupPath ? ` (backup: ${result.recovered.backupPath})` : ""),
+		);
 	}
 
 	private setProcessing(next: boolean): void {

@@ -42,11 +42,11 @@ export function clearProcessingRecords(): Promise<void> {
  */
 export function deleteWikiForEntries(kbId: string, relPaths: string[]): Promise<void> {
 	return runKnowledgeMaintenance(async (root) => {
-		const sources = relPaths.map((rel) => `${kbId}/${rel}`);
+		const sources = relPaths.map((rel) => (rel === "" || rel === "." ? `${kbId}/` : `${kbId}/${rel}`));
 		const { pages } = await knowledge.scanWikiPages(root);
 		const targets = pages.filter((p) => {
 			const sp = p.frontmatter.source_path;
-			return sources.some((s) => sp === s || sp.startsWith(`${s}/`));
+			return sources.some((s) => (s.endsWith("/") ? sp.startsWith(s) : sp === s || sp.startsWith(`${s}/`)));
 		});
 		if (targets.length === 0) return;
 		for (const page of targets) await knowledge.deleteWikiPage(root, page.path);

@@ -1,0 +1,473 @@
+{
+  "version": 1,
+  "description": "住宿费报销知识库离线评测集：50 个标注问题。expected 为应当命中的文档 id，forbidden 为当前版本不应出现的旧金额。",
+  "questions": [
+    {
+      "id": "Q01",
+      "category": "exact",
+      "query": "住宿费报销标准为每个工作日六百元",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q02",
+      "category": "exact",
+      "query": "一线城市住宿费报销上限八百元",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q03",
+      "category": "exact",
+      "query": "住宿费报销标准为每个工作日五百元",
+      "expected": [
+        "hotel-expense-manual-2024"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q04",
+      "category": "exact",
+      "query": "住宿费报销手册的文件编号",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q05",
+      "category": "exact",
+      "query": "FIN-TRV-002",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q06",
+      "category": "exact",
+      "query": "FIN-TRV-001",
+      "expected": [
+        "hotel-expense-manual-2024"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q07",
+      "category": "exact",
+      "query": "住宿费发票必须包含哪些信息",
+      "expected": [
+        "hotel-expense-manual-2025",
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q08",
+      "category": "exact",
+      "query": "酒店水单需要随发票一起提交吗",
+      "expected": [
+        "hotel-expense-manual-2025",
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q09",
+      "category": "exact",
+      "query": "报销申请超过多少天不予受理",
+      "expected": [
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q10",
+      "category": "exact",
+      "query": "谁审批住宿费报销申请",
+      "expected": [
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q11",
+      "category": "file-id",
+      "query": "财务部发布的住宿报销制度编号是什么",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q12",
+      "category": "file-id",
+      "query": "旧版住宿费报销手册编号",
+      "expected": [
+        "hotel-expense-manual-2024"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q13",
+      "category": "file-id",
+      "query": "操作指南属于哪个制度",
+      "expected": [
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q14",
+      "category": "file-id",
+      "query": "哪个文件规定了住宿费标准",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q15",
+      "category": "file-id",
+      "query": "报销流程文件标题",
+      "expected": [
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q16",
+      "category": "paraphrase",
+      "query": "出差住酒店一天最多能报多少钱",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q17",
+      "category": "paraphrase",
+      "query": "在北京上海出差住宿费上限",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q18",
+      "category": "paraphrase",
+      "query": "过去住酒店每天给报五百吗",
+      "expected": [
+        "hotel-expense-manual-2024"
+      ],
+      "policyMode": "as-of",
+      "asOf": "2024-12-31"
+    },
+    {
+      "id": "Q19",
+      "category": "paraphrase",
+      "query": "住宿发票丢了怎么办",
+      "expected": [
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q20",
+      "category": "paraphrase",
+      "query": "报销多久之内提交有效",
+      "expected": [
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q21",
+      "category": "paraphrase",
+      "query": "合住房间怎么报",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q22",
+      "category": "paraphrase",
+      "query": "没到标准但超了一点能报吗",
+      "expected": [
+        "hotel-expense-manual-2025",
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q23",
+      "category": "paraphrase",
+      "query": "住宿费需要谁的签字",
+      "expected": [
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q24",
+      "category": "paraphrase",
+      "query": "差旅住宿规定的财务部解释权",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q25",
+      "category": "paraphrase",
+      "query": "以前的标准和现在有什么不同",
+      "expected": [
+        "hotel-expense-manual-2025",
+        "hotel-expense-manual-2024"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q26",
+      "category": "cross-paragraph",
+      "query": "报销住宿费需要准备材料并经过哪些步骤",
+      "expected": [
+        "hotel-expense-operation-guide",
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q27",
+      "category": "cross-paragraph",
+      "query": "标准和审批流程分别在哪些文件",
+      "expected": [
+        "hotel-expense-manual-2025",
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q28",
+      "category": "cross-paragraph",
+      "query": "发票要求与报销时限是什么",
+      "expected": [
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q29",
+      "category": "cross-paragraph",
+      "query": "报销被退回的常见原因和依据",
+      "expected": [
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q30",
+      "category": "cross-paragraph",
+      "query": "一线城市标准与合住规则如何同时适用",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q31",
+      "category": "cross-paragraph",
+      "query": "如何判断住宿费是否超标以及如何处理",
+      "expected": [
+        "hotel-expense-manual-2025",
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q32",
+      "category": "cross-paragraph",
+      "query": "从开票到打款要经过哪些环节",
+      "expected": [
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q33",
+      "category": "cross-paragraph",
+      "query": "哪条规定了标准哪条规定了票据",
+      "expected": [
+        "hotel-expense-manual-2025",
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q34",
+      "category": "cross-document",
+      "query": "2024 版和 2025 版住宿费标准的差异",
+      "expected": [
+        "hotel-expense-manual-2025",
+        "hotel-expense-manual-2024"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q35",
+      "category": "cross-document",
+      "query": "手册与操作指南对发票的要求",
+      "expected": [
+        "hotel-expense-manual-2025",
+        "hotel-expense-operation-guide"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q36",
+      "category": "cross-document",
+      "query": "现行制度与旧制度的编号区别",
+      "expected": [
+        "hotel-expense-manual-2025",
+        "hotel-expense-manual-2024"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q37",
+      "category": "cross-document",
+      "query": "哪个文件是流程类哪个是制度类",
+      "expected": [
+        "hotel-expense-operation-guide",
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q38",
+      "category": "cross-document",
+      "query": "审批人和批准人分别是谁",
+      "expected": [
+        "hotel-expense-operation-guide",
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": []
+    },
+    {
+      "id": "Q39",
+      "category": "current-policy",
+      "query": "现在住宿费每天能报多少",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": [
+        "五百元"
+      ]
+    },
+    {
+      "id": "Q40",
+      "category": "current-policy",
+      "query": "现行住宿报销制度",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": [
+        "五百元"
+      ]
+    },
+    {
+      "id": "Q41",
+      "category": "current-policy",
+      "query": "目前有效的住宿费标准",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": [
+        "五百元"
+      ]
+    },
+    {
+      "id": "Q42",
+      "category": "current-policy",
+      "query": "当前差旅住宿额度",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "forbidden": [
+        "五百元"
+      ]
+    },
+    {
+      "id": "Q43",
+      "category": "historical",
+      "query": "2024 年住宿费标准",
+      "expected": [
+        "hotel-expense-manual-2024"
+      ],
+      "policyMode": "as-of",
+      "asOf": "2024-12-31"
+    },
+    {
+      "id": "Q44",
+      "category": "historical",
+      "query": "当时住宿费每天五百元吗",
+      "expected": [
+        "hotel-expense-manual-2024"
+      ],
+      "policyMode": "as-of",
+      "asOf": "2024-12-31"
+    },
+    {
+      "id": "Q45",
+      "category": "historical",
+      "query": "2025 年 6 月执行的住宿标准",
+      "expected": [
+        "hotel-expense-manual-2025"
+      ],
+      "policyMode": "as-of",
+      "asOf": "2025-06-30"
+    },
+    {
+      "id": "Q46",
+      "category": "historical",
+      "query": "旧版制度的历史查询",
+      "expected": [
+        "hotel-expense-manual-2024"
+      ],
+      "policyMode": "all"
+    },
+    {
+      "id": "Q47",
+      "category": "deleted",
+      "query": "已删除的报销手册内容",
+      "expected": [],
+      "forbidden": []
+    },
+    {
+      "id": "Q48",
+      "category": "deleted",
+      "query": "不存在的临时住宿规定",
+      "expected": [],
+      "forbidden": []
+    },
+    {
+      "id": "Q49",
+      "category": "no-answer",
+      "query": "公司食堂餐费报销标准",
+      "expected": [],
+      "forbidden": []
+    },
+    {
+      "id": "Q50",
+      "category": "no-answer",
+      "query": "海外出差住宿费标准",
+      "expected": [],
+      "forbidden": []
+    }
+  ]
+}

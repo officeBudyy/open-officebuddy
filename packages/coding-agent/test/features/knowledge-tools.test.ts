@@ -8,14 +8,21 @@ import {
 	CODING_AGENT_KNOWLEDGE_LIST_TAGS_TOOL_DESCRIPTION,
 	CODING_AGENT_KNOWLEDGE_LIST_TAGS_TOOL_REQUIRES,
 	CODING_AGENT_KNOWLEDGE_LIST_TAGS_TOOL_SCOPES,
+	CODING_AGENT_KNOWLEDGE_SEARCH_TOOL_CATEGORY,
+	CODING_AGENT_KNOWLEDGE_SEARCH_TOOL_DESCRIPTION,
+	CODING_AGENT_KNOWLEDGE_SEARCH_TOOL_REQUIRES,
+	CODING_AGENT_KNOWLEDGE_SEARCH_TOOL_SCOPES,
 	CODING_AGENT_KNOWLEDGE_WRITE_PAGE_TOOL_CATEGORY,
 	CODING_AGENT_KNOWLEDGE_WRITE_PAGE_TOOL_DESCRIPTION,
 	CODING_AGENT_KNOWLEDGE_WRITE_PAGE_TOOL_REQUIRES,
 	CODING_AGENT_KNOWLEDGE_WRITE_PAGE_TOOL_SCOPES,
 	createCodingAgentKnowledgeFilterByTagsToolRegistration,
 	createCodingAgentKnowledgeListTagsToolRegistration,
+	createCodingAgentKnowledgeSearchToolRegistration,
 	createCodingAgentKnowledgeWritePageTool,
 } from "../../src/features/knowledge/index.js";
+
+const NOW = "2026-12-01T00:00:00.000Z";
 
 describe("Coding Agent Knowledge tools", () => {
 	it("keeps the query tool contracts and result projections", async () => {
@@ -34,6 +41,11 @@ describe("Coding Agent Knowledge tools", () => {
 					tags: ["runtime", "tool"],
 				},
 			]),
+			search: vi.fn(async () => ({
+				source: "index" as const,
+				hits: [],
+				context: "知识库中没有找到可用依据。",
+			})),
 		};
 		const list = createCodingAgentKnowledgeListTagsToolRegistration({ operations }).tool;
 		const filter = createCodingAgentKnowledgeFilterByTagsToolRegistration({ operations }).tool;
@@ -71,6 +83,58 @@ describe("Coding Agent Knowledge tools", () => {
 			details: { count: 1, pages: [{ id: "page-1", absolutePath: "/knowledge/wiki/runtime/tool.md" }] },
 		});
 		expect(operations.queryByTags).toHaveBeenCalledWith({ all: ["runtime"] });
+	});
+
+	it("returns cited search chunks through kb_search", async () => {
+		const search = vi.fn(async () => ({
+			source: "index" as const,
+			context: "[1] 依据：《差旅管理办法》v3（当前有效）\n- 来源：default_kb/travel.pdf",
+			hits: [
+				{
+					blockId: "block-1",
+					documentId: "travel",
+					versionId: "ver-1",
+					title: "差旅管理办法",
+					content: "住宿费报销标准为 500 元。",
+					headingPath: "住宿标准",
+					sourcePath: "default_kb/travel.pdf",
+					absolutePath: "/knowledge/raws/default_kb/travel.pdf",
+					sourceLocator: "default_kb/travel.pdf:L4-L4",
+					tags: ["差旅"],
+					revisionLabel: "v3",
+					versionStatus: "active",
+					effectiveFrom: "2025-08-01",
+					updatedAt: NOW,
+					finalScore: 0.5,
+				},
+			],
+		}));
+		const registration = createCodingAgentKnowledgeSearchToolRegistration({
+			operations: {
+				listAvailableTags: vi.fn(async () => []),
+				queryByTags: vi.fn(async () => []),
+				search,
+			},
+		});
+		expect(registration.tool.description).toBe(CODING_AGENT_KNOWLEDGE_SEARCH_TOOL_DESCRIPTION);
+		expect({
+			scopeUse: registration.scopeUse,
+			requires: registration.requires,
+			category: registration.category,
+		}).toEqual({
+			scopeUse: CODING_AGENT_KNOWLEDGE_SEARCH_TOOL_SCOPES,
+			requires: CODING_AGENT_KNOWLEDGE_SEARCH_TOOL_REQUIRES,
+			category: CODING_AGENT_KNOWLEDGE_SEARCH_TOOL_CATEGORY,
+		});
+		const result = await registration.tool.execute(
+			executionContext({ description: "查询差旅标准", query: "住宿费报销标准", mode: "hybrid" as const, topK: 5 }),
+		);
+		expect(result.content[0]).toMatchObject({ type: "text" });
+		expect(JSON.stringify(result.content)).toContain("来源文件：");
+		expect(result.details).toMatchObject({ count: 1, source: "index" });
+		expect(search).toHaveBeenCalledWith(
+			expect.objectContaining({ query: "住宿费报销标准", mode: "hybrid", topK: 5 }),
+		);
 	});
 
 	it("keeps write routing, timestamping, path resolution, and details", async () => {

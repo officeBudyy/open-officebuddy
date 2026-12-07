@@ -218,7 +218,17 @@ function applyPluginPresets(
 }
 
 function isPresetOwned(agent: AgentProfile, presets: readonly PluginAgentPreset[]): boolean {
-	return presets.some((preset) => matchesAgentPreset(agent, preset));
+	return presets.some((preset) => {
+		// A user-created profile may intentionally reuse a plugin blueprint. It is
+		// not the provider-owned profile and must keep its handle reserved while
+		// the provider preset is refreshed.
+		if (agent.id === pluginAgentProfileId(preset.pluginId, preset.agentId)) return true;
+		return (
+			agent.source?.kind === "plugin" &&
+			agent.source.pluginId === preset.pluginId &&
+			matchesAgentPreset(agent, preset)
+		);
+	});
 }
 
 function matchesAgentPreset(agent: AgentProfile, preset: PluginAgentPreset): boolean {
@@ -234,6 +244,22 @@ function matchesAgentPreset(agent: AgentProfile, preset: PluginAgentPreset): boo
  * 等于把这些引用全部作废。
  */
 function findPresetAgent(agents: readonly AgentProfile[], preset: PluginAgentPreset): number {
+	const stableId = pluginAgentProfileId(preset.pluginId, preset.agentId);
+	const stableIndex = agents.findIndex((agent) => agent.id === stableId);
+	if (stableIndex >= 0) return stableIndex;
+
+	// Prefer the existing provider-owned profile over a user-created clone that
+	// happens to use the same blueprint. Directory-backed reads are sorted by
+	// directory name, so relying on first match can claim the clone and then
+	// reintroduce the provider's handle, producing a duplicate-handle document.
+	const providerIndex = agents.findIndex(
+		(agent) =>
+			agent.source?.kind === "plugin" &&
+			agent.source.pluginId === preset.pluginId &&
+			matchesAgentPreset(agent, preset),
+	);
+	if (providerIndex >= 0) return providerIndex;
+
 	return agents.findIndex((agent) => matchesAgentPreset(agent, preset));
 }
 

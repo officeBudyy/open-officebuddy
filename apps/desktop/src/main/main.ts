@@ -54,6 +54,9 @@ import { syncQuickPanelTrigger } from "./ipc/quickpanel.js";
 import { disposeAllTerminals } from "./ipc/terminal.js";
 import { registerKnowledgeIpc } from "./knowledge/ipc.js";
 import { reloadKnowledgePoller, shutdownKnowledgePoller } from "./knowledge/poller.js";
+import { registerLibraryIpc, unregisterLibraryIpc } from "./library/ipc.js";
+import { getLibraryService } from "./library/service.js";
+import { startRawsWatcher, stopRawsWatcher } from "./knowledge/raws-watcher.js";
 import { getLocalRpcServerEndpointFilePath } from "./local-rpc/endpoint-file.js";
 import { type DesktopLocalRpcServerHandle, startDesktopLocalRpcServer } from "./local-rpc/server.js";
 import { getAppLogger } from "./logger.js";
@@ -792,6 +795,7 @@ if (!gotSingleLock) {
 		// 知识库手动操作 IPC 只做桥接，先注册以保证 renderer 不会遇到缺失 handler；
 		// 后台 poller 等真实内容绘制后再启动。
 		registerKnowledgeIpc();
+		registerLibraryIpc();
 		appLifecycle.markReady();
 		pluginPackageOpenService?.markReady();
 		void remoteAccessManager.restore().catch((error: unknown) => {
@@ -904,6 +908,10 @@ if (!gotSingleLock) {
 				void reloadKnowledgePoller().catch((err) => {
 					mainLog.error("failed to start knowledge poller:", err);
 				});
+				// Finder 里删除原始文件后立即清理派生 Wiki 与 SQLite（计划第 4 步）。
+				void startRawsWatcher().catch((err) => {
+					mainLog.error("failed to start knowledge raws watcher:", err);
+				});
 
 				// Bootstrap IM bridge subsystem (im-gateway sidecar). Errors during
 				// bootstrap are non-fatal — IM is an opt-in feature and the rest of
@@ -935,10 +943,15 @@ app.on("window-all-closed", () => {
 // 之前先调用它——原因见该模块的注释。
 setQuitCleanup(async () => {
 	mainLog.info("quit cleanup started");
+	unregisterLibraryIpc();
+	getLibraryService().dispose();
 	await shutdownDesktopRemoteAccess();
 	await stopDesktopRemoteDesktopHost();
 	beginSharedRuntimeShutdown();
 	const knowledgeShutdown = shutdownKnowledgePoller();
+	void stopRawsWatcher().catch((err) => {
+		mainLog.error("failed to stop knowledge raws watcher:", err);
+	});
 	if (teardownSchedulerIpc) {
 		teardownSchedulerIpc();
 		teardownSchedulerIpc = undefined;

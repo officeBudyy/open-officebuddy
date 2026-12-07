@@ -136,6 +136,18 @@ export interface QuickPanelConfig {
 	postSendBehavior?: "foreground" | "background";
 }
 
+/** 远程 embedding 配置：默认不启用，用户显式确认后才把内容发往外部端点。 */
+export interface KnowledgeEmbeddingConfig {
+	enabled?: boolean;
+	provider?: "http";
+	model?: string;
+	endpoint?: string;
+	apiKey?: string;
+	dimension?: number;
+	/** 用户在设置页确认过隐私提示；未确认时一律不发送正文。 */
+	privacyConfirmed?: boolean;
+}
+
 export interface KnowledgeBaseConfig {
 	enabled?: boolean;
 	pollIntervalMinutes?: number;
@@ -143,6 +155,7 @@ export interface KnowledgeBaseConfig {
 	processingModelReasoningLevel?: string;
 	agentConcurrency?: number;
 	ocrConcurrency?: number;
+	embedding?: KnowledgeEmbeddingConfig;
 }
 
 export const DEFAULT_CONVERSATION_CWD = join(getAstraviaHomePath(), "conversation");
@@ -217,6 +230,27 @@ export function normalizeKnowledgeBase(value: unknown): KnowledgeBaseConfig {
 			typeof input.processingModelReasoningLevel === "string" ? input.processingModelReasoningLevel : undefined,
 		agentConcurrency: clampInt(input.agentConcurrency, 3, 1),
 		ocrConcurrency: clampInt(input.ocrConcurrency, 1, 1),
+		embedding: normalizeKnowledgeEmbedding(input.embedding),
+	};
+}
+
+function normalizeKnowledgeEmbedding(value: unknown): KnowledgeEmbeddingConfig | undefined {
+	if (typeof value !== "object" || value === null) return undefined;
+	const input = value as Record<string, unknown>;
+	const str = (key: string): string | undefined =>
+		typeof input[key] === "string" && (input[key] as string).trim().length > 0
+			? (input[key] as string).trim()
+			: undefined;
+	const dimension =
+		typeof input.dimension === "number" && input.dimension >= 1 ? Math.floor(input.dimension) : undefined;
+	return {
+		enabled: input.enabled === true,
+		provider: input.provider === "http" ? "http" : undefined,
+		model: str("model"),
+		endpoint: str("endpoint"),
+		apiKey: str("apiKey"),
+		dimension,
+		privacyConfirmed: input.privacyConfirmed === true,
 	};
 }
 

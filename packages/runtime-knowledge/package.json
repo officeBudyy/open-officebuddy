@@ -17,6 +17,7 @@
 		"test": "bun ../../scripts/quality/run-vitest.mjs --run"
 	},
 	"dependencies": {
+		"@astravia/runtime-knowledge-index": "workspace:*",
 		"yaml": "^2.8.2"
 	},
 	"devDependencies": {

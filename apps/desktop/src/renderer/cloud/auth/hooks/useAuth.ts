@@ -153,13 +153,19 @@ export function useAuth() {
 
 	// SSE: connect when token is available, disconnect on logout
 	useEffect(() => {
-		if (!token) return;
+		if (!token) {
+			sseClient.disconnect();
+			return;
+		}
+		let active = true;
 		void window.astravia.settings.getServerUrl().then((baseUrl) => {
-			sseClient.connect(baseUrl, token);
+			if (active) sseClient.connect(baseUrl, token);
 		});
 		const unsubState = sseClient.onStateChange(setSseState);
 		return () => {
+			active = false;
 			unsubState();
+			sseClient.disconnect();
 		};
 	}, [token, sseClient, setSseState]);
 

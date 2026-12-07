@@ -12,6 +12,7 @@ import {
 	readFailures,
 	readManifest,
 	reconcileRoundFailures,
+	scanRaws,
 	scanWikiPages,
 	wikiDir,
 	writeKnowledgePage,
@@ -32,6 +33,15 @@ describe("ingest round lifecycle (integration)", () => {
 		writeFileSync(full, content, "utf-8");
 		return hashContent(content);
 	};
+
+	it("does not treat OCR sidecar JSON as a user knowledge file", async () => {
+		writeRaw("g/report.pdf", "pdf");
+		writeRaw("g/report.pdf.ocr.json", "ocr result");
+
+		const raws = await scanRaws(root);
+
+		expect(raws.map((raw) => raw.source_path)).toEqual(["g/report.pdf"]);
+	});
 
 	it("moved：同 hash 换 path → 工程侧更新 frontmatter，不变成新增/删除", async () => {
 		const hash = writeRaw("g1/a.md", "hello");

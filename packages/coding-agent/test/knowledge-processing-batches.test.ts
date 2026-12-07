@@ -103,6 +103,7 @@ function createTestKnowledgeRuntime(root: string) {
 		query: {
 			listAvailableTags: async () => [],
 			queryByTags: async () => [],
+			search: async () => ({ source: "index" as const, hits: [], context: "" }),
 		},
 		write: {
 			write: async () => ({ action: "create" as const, id: "unused", path: "unused.md" }),

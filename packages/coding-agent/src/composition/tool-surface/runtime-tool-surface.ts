@@ -11,6 +11,7 @@ import {
 	type CodingAgentKnowledgeRuntime,
 	createCodingAgentKnowledgeFilterByTagsToolRegistration,
 	createCodingAgentKnowledgeListTagsToolRegistration,
+	createCodingAgentKnowledgeSearchToolRegistration,
 } from "../../features/knowledge/index.js";
 import type { CodingAgentSessionConfigurationState } from "../../host/session-configuration/configuration-state.js";
 import { ALL_SCENARIOS, type ConversationScenario } from "../../profiles/index.js";
@@ -120,6 +121,10 @@ export async function createCodingAgentRuntimeToolSurface(
 						createCodingAgentKnowledgeListTagsToolRegistration({
 							operations: options.knowledgeRuntime.query,
 							modelOrder: CODING_AGENT_MODEL_TOOL_ORDER.knowledgeTags,
+						}),
+						createCodingAgentKnowledgeSearchToolRegistration({
+							operations: options.knowledgeRuntime.query,
+							modelOrder: CODING_AGENT_MODEL_TOOL_ORDER.knowledgeSearch,
 						}),
 						createCodingAgentKnowledgeFilterByTagsToolRegistration({
 							operations: options.knowledgeRuntime.query,

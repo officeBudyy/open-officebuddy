@@ -5,6 +5,7 @@ export type PageHeaderTitleKey =
 	| "appShell.routeTitles.batchTasks"
 	| "appShell.routeTitles.knowledgeAll"
 	| "appShell.routeTitles.knowledge"
+	| "appShell.routeTitles.library"
 	| "appShell.routeTitles.skills"
 	| "appShell.routeTitles.scenes"
 	| "appShell.routeTitles.plugins"

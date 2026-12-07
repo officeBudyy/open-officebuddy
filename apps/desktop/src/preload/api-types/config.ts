@@ -105,6 +105,16 @@ export interface DesktopConfigData {
 		agentConcurrency?: number;
 		/** 并发本地 OCR 子进程数（CPU 限流）。缺省 1。 */
 		ocrConcurrency?: number;
+		/** 远程 embedding：默认关闭，仅在用户确认后发送正文。 */
+		embedding?: {
+			enabled?: boolean;
+			provider?: "http";
+			model?: string;
+			endpoint?: string;
+			apiKey?: string;
+			dimension?: number;
+			privacyConfirmed?: boolean;
+		};
 	};
 	/** 知识库加工特殊项目的绝对路径（~/officeBuddy/knowledges/processing_records）。 */
 	knowledgeProcessingCwd?: string;

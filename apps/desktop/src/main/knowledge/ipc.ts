@@ -25,6 +25,24 @@ const CHANNELS = {
 	CLEAR_WIKI: "astravia:kb:clear-wiki",
 	CLEAR_RECORDS: "astravia:kb:clear-records",
 	DELETE_WIKI: "astravia:kb:delete-wiki",
+	INDEX_STATS: "astravia:kb:index-stats",
+	EMBEDDING_TEST: "astravia:kb:embedding-test",
+	INDEX_REBUILD: "astravia:kb:index-rebuild",
+	INDEX_BACKFILL_VECTORS: "astravia:kb:index-backfill-vectors",
+	INDEX_REINDEX_DOCUMENT: "astravia:kb:index-reindex-document",
+	INDEX_FAILURES: "astravia:kb:index-failures",
+	INDEX_RETRY_FAILURES: "astravia:kb:index-retry-failures",
+	INDEX_CLEAN_ORPHANS: "astravia:kb:index-clean-orphans",
+	INDEX_BACKUPS: "astravia:kb:index-backups",
+	INDEX_RESTORE: "astravia:kb:index-restore",
+	DUPLICATES: "astravia:kb:duplicates",
+	DUPLICATE_RESOLVE: "astravia:kb:duplicate-resolve",
+	VERSIONS: "astravia:kb:versions",
+	VERSION_RELATIONS: "astravia:kb:version-relations",
+	VERSION_CONFIRM: "astravia:kb:version-confirm",
+	VERSION_RESTORE: "astravia:kb:version-restore",
+	VERSION_COMPARE: "astravia:kb:version-compare",
+	SEARCH: "astravia:kb:search",
 } as const;
 
 export function registerKnowledgeIpc(): void {
@@ -49,6 +67,24 @@ export function registerKnowledgeIpc(): void {
 	ipcMain.handle(CHANNELS.CLEAR_WIKI, () => service.clearWiki());
 	ipcMain.handle(CHANNELS.CLEAR_RECORDS, () => service.clearRecords());
 	ipcMain.handle(CHANNELS.DELETE_WIKI, (_e, kbId: string, relPaths: string[]) => service.deleteWiki(kbId, relPaths));
+	ipcMain.handle(CHANNELS.INDEX_STATS, () => service.indexStats());
+	ipcMain.handle(CHANNELS.EMBEDDING_TEST, () => service.testEmbeddingConnection());
+	ipcMain.handle(CHANNELS.INDEX_REBUILD, () => service.rebuildIndex());
+	ipcMain.handle(CHANNELS.INDEX_BACKFILL_VECTORS, () => service.backfillVectors());
+	ipcMain.handle(CHANNELS.INDEX_REINDEX_DOCUMENT, (_e, documentId: string) => service.reindexDocument(documentId));
+	ipcMain.handle(CHANNELS.INDEX_FAILURES, () => service.listIndexFailures());
+	ipcMain.handle(CHANNELS.INDEX_RETRY_FAILURES, () => service.retryIndexFailures());
+	ipcMain.handle(CHANNELS.INDEX_CLEAN_ORPHANS, () => service.cleanupOrphanedIndex());
+	ipcMain.handle(CHANNELS.INDEX_BACKUPS, () => service.listIndexBackups());
+	ipcMain.handle(CHANNELS.INDEX_RESTORE, (_e, name: string) => service.restoreIndex(name));
+	ipcMain.handle(CHANNELS.DUPLICATES, () => service.listDuplicates());
+	ipcMain.handle(CHANNELS.DUPLICATE_RESOLVE, (_e, payload) => service.resolveDuplicate(payload));
+	ipcMain.handle(CHANNELS.VERSIONS, (_e, documentId: string) => service.listVersions(documentId));
+	ipcMain.handle(CHANNELS.VERSION_RELATIONS, (_e, documentId: string) => service.listVersionRelations(documentId));
+	ipcMain.handle(CHANNELS.VERSION_CONFIRM, (_e, payload) => service.confirmVersion(payload));
+	ipcMain.handle(CHANNELS.VERSION_RESTORE, (_e, payload) => service.restoreVersion(payload));
+	ipcMain.handle(CHANNELS.VERSION_COMPARE, (_e, payload) => service.compareVersions(payload));
+	ipcMain.handle(CHANNELS.SEARCH, (_e, input) => service.search(input));
 }
 
 export function unregisterKnowledgeIpc(): void {
