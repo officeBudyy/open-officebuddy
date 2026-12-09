@@ -90,6 +90,7 @@ describe("resolveDesktopReleaseConfig", () => {
 	it("uses Environment/repo vars on a tag and ignores leftover form inputs", () => {
 		const config = resolveDesktopReleaseConfig({
 			eventName: "push",
+			refType: "tag",
 			inputs: { cloud_enabled: "false", server_url: "https://evil.example" },
 			vars: {
 				ASTRAVIA_CLOUD_ENABLED: "true",
@@ -102,7 +103,7 @@ describe("resolveDesktopReleaseConfig", () => {
 			cloudEnabled: "true",
 			releaseTarget: "r2",
 			serverUrl: "https://api.example.com/api/v1",
-			updateProvider: "generic",
+			updateProvider: "github",
 			updateUrl: "https://releases.example.com/desktop/stable",
 		});
 	});
@@ -154,18 +155,30 @@ describe("resolveDesktopReleaseConfig", () => {
 		const config = resolveDesktopReleaseConfig({
 			eventName: "workflow_dispatch",
 			inputs: { channel: "default", cloud_enabled: "true", release_target: "r2" },
-			vars: { ASTRAVIA_SERVER_URL: "http://180.76.237.7:8080/api/v1" },
+			vars: { ASTRAVIA_SERVER_URL: "http://legacy.example:8080/api/v1" },
 		});
 		expect(config).toMatchObject({
 			cloudEnabled: "true",
 			releaseTarget: "r2",
 			shouldPublish: false,
-			serverUrl: "http://180.76.237.7:8080/api/v1",
+			serverUrl: "http://legacy.example:8080/api/v1",
 			updateProvider: "none",
 			updateUrl: "",
 		});
 		expect(toGithubEnv(config)).toContain("ASTRAVIA_UPDATE_PROVIDER=none");
 		expect(toGithubEnv(config)).not.toContain("ASTRAVIA_UPDATE_URL=");
+	});
+
+	it("uses GitHub Releases for the commercial stable updater", () => {
+		const config = resolveDesktopReleaseConfig({
+			eventName: "workflow_dispatch",
+			inputs: { channel: "stable", cloud_enabled: "true", release_target: "r2" },
+			vars: {
+				ASTRAVIA_SERVER_URL: "https://api.officebuddy.work/api/v1",
+				ASTRAVIA_UPDATE_URL_STABLE: "https://dl.officebuddy.work/desktop/stable",
+			},
+		});
+		expect(config.updateProvider).toBe("github");
 	});
 
 	it("prefers dedicated test vars over last-segment rewrite", () => {
@@ -263,7 +276,7 @@ describe("resolveDesktopReleaseConfig", () => {
 				},
 			}),
 		);
-		expect(env).toContain("ASTRAVIA_UPDATE_PROVIDER=generic");
+		expect(env).toContain("ASTRAVIA_UPDATE_PROVIDER=none");
 		expect(env).toContain("ASTRAVIA_UPDATE_URL=https://releases.example.com/desktop/stable");
 		expect(env).toContain("ASTRAVIA_CLOUD_ENABLED=true");
 		expect(env).not.toContain("ASTRAVIA_TENANT=");

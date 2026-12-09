@@ -1,6 +1,6 @@
 name: desktop-publish-update-metadata
 
-# 开源版客户端的更新源就是 GitHub Release 资产：electron-updater 的 GitHubProvider 会请求
+# 稳定版商业版与开源版客户端共用 GitHub Release 资产：electron-updater 的 GitHubProvider 会请求
 # releases/download/v<版本>/latest-mac.yml（Windows 是 latest.yml，Linux 是
 # latest-linux.yml），拿不到就以 ERR_UPDATER_CHANNEL_FILE_NOT_FOUND 失败，用户点「检查更新」
 # 只会看到失败，永远等不到新版本。

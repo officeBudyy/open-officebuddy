@@ -89,7 +89,7 @@ describe("Desktop release workflow contracts", () => {
 		expect(publish.needs).toEqual(["prepare", "build"]);
 		expect(publish.uses).toBe("./.github/workflows/desktop-publish-update-metadata.yml");
 		expect(publish.if).toContain("needs.prepare.outputs.should-publish == 'true'");
-		expect(publish.if).toContain("needs.prepare.outputs.release_target == 'github'");
+		expect(publish.if).not.toContain("needs.prepare.outputs.release_target == 'github'");
 		expect(publish.if).toContain("needs.prepare.outputs.channel != 'test'");
 		expect(publish.if).not.toContain("always()");
 		expect(publish.with.version).toBe("$" + "{{ needs.prepare.outputs.release-version }}");
@@ -216,6 +216,8 @@ describe("Desktop release workflow contracts", () => {
 		const resolveConfig = jobs.prepare.steps.find((step) => step.name === "Resolve release configuration");
 		expect(resolveConfig.env.INPUT_UPDATE_URL).toContain("ASTRAVIA_UPDATE_URL_STABLE");
 		expect(resolveConfig.env.INPUT_UPDATE_URL).toContain("https://dl.officebuddy.work/desktop/stable");
+		expect(resolveConfig.env.INPUT_SERVER_URL).toBe("https://api.officebuddy.work/api/v1");
+		expect(resolveConfig.env.INPUT_SITE_URL).toBe("https://api.officebuddy.work");
 		expect(resolveConfig.env.VAR_R2_PREFIX_STABLE).toContain("ASTRAVIA_R2_PREFIX_STABLE");
 		expect(resolveConfig.env.VAR_UPDATE_URL_STABLE).toContain("ASTRAVIA_UPDATE_URL_STABLE");
 		expect(jobs.prepare.environment).toContain("desktop-test");

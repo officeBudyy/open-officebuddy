@@ -99,13 +99,11 @@ test("rejects an implicit edition and reports all independent problems", () => {
 	);
 });
 
-test("rejects commercial and open-source configuration mixing", () => {
-	assert.throws(
-		() =>
-			validateDesktopBuildEnvironment({
-				env: { ...commercialEnv, ASTRAVIA_UPDATE_PROVIDER: "github", ASTRAVIA_UPDATE_GITHUB_OWNER: "x", ASTRAVIA_UPDATE_GITHUB_REPO: "y" },
-			}),
-		/commercial builds must use.*generic/,
+test("accepts GitHub updater configuration for commercial builds", () => {
+	assert.doesNotThrow(() =>
+		validateDesktopBuildEnvironment({
+			env: { ...commercialEnv, ASTRAVIA_UPDATE_PROVIDER: "github", ASTRAVIA_UPDATE_GITHUB_OWNER: "x", ASTRAVIA_UPDATE_GITHUB_REPO: "y" },
+		}),
 	);
 	assert.throws(
 		() => validateDesktopBuildEnvironment({ env: { ...openSourceEnv, ASTRAVIA_SERVER_URL: "https://api.example.com" } }),

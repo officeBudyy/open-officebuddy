@@ -103,8 +103,10 @@ jobs:
           INPUT_MARKETPLACE_REF: ${{ inputs.marketplace_ref }}
           INPUT_NOTES: ${{ inputs.notes }}
           INPUT_RELEASE_TARGET: ${{ inputs.edition == 'enterprise-test' && 'r2' || 'github' }}
-          INPUT_SERVER_URL: ${{ vars.ASTRAVIA_SERVER_URL }}
-          INPUT_SITE_URL: ${{ vars.ASTRAVIA_SITE_URL }}
+          # 官方商业版登录链路固定走云端域名；不要让历史 GitHub Variable
+          # （例如旧的 IP:8080）覆盖已经提交的生产配置。
+          INPUT_SERVER_URL: https://api.officebuddy.work/api/v1
+          INPUT_SITE_URL: https://api.officebuddy.work
           INPUT_UPDATE_URL: ${{ inputs.edition == 'enterprise-test' && (vars.ASTRAVIA_UPDATE_URL_STABLE || vars.ASTRAVIA_UPDATE_URL || 'https://dl.officebuddy.work/desktop/stable') || vars.ASTRAVIA_UPDATE_URL }}
           INPUT_SPEECH_INPUT: ${{ inputs.speech_input }}
           INPUT_TENANT: ${{ inputs.tenant }}
@@ -420,13 +422,13 @@ jobs:
           RELEASE_VERSION: ${{ needs.prepare.outputs.release-version }}
         run: node scripts/release/publish-github-installers.mjs --platform desktop --directory apps/desktop/release
 
-  # 开源版的更新源是 GitHub Release 资产，客户端直接请求 v<版本> 下的 latest*.yml；清单缺失
+  # 两个发行版共用 GitHub Release 更新源，客户端直接请求 v<版本> 下的 latest*.yml；清单缺失
   # 时 electron-updater 报 ERR_UPDATER_CHANNEL_FILE_NOT_FOUND，用户点「检查更新」只会看到失败。
   # 四个平台的清单必须汇总后再上传到同一个 Release。
   publish-update-metadata:
     name: publish update metadata → GitHub Release
     needs: [prepare, build]
-    if: needs.prepare.outputs.should-publish == 'true' && needs.prepare.outputs.release_target == 'github' && needs.prepare.outputs.channel != 'test'
+    if: needs.prepare.outputs.should-publish == 'true' && needs.prepare.outputs.channel != 'test'
     # 被调 workflow 声明了这两个 scope；workflow_call 只能降不能升，缺一项就直接报错。
     permissions:
       contents: write
@@ -450,8 +452,7 @@ jobs:
       retention_group: desktop-app
     secrets: inherit
 
-  # 商业版 generic 更新清单暂时不发布；当前只把安装包上传到 app/v<version>/，
-  # 后续继续执行官网部署和历史版本清理。
+  # 官网仍从 R2 的 app/v<version>/ 提供版本化安装包；应用内更新统一读取 GitHub Release。
 
   # 把官网 5 个版本字段推到发布分支并开 PR。分支由 CI 拥有，和版本一一对应，
   # 重跑就覆盖；PR 与上线分支都以仓库默认分支为基线，不假设存在 dev。

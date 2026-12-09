@@ -256,8 +256,8 @@ export function validateDesktopBuildEnvironment({
 		if (readValue(env, "ASTRAVIA_SITE_URL")) {
 			validateHttpUrl(env, "ASTRAVIA_SITE_URL", errors, { httpsOnly: productionUrls });
 		}
-		if (updateConfig && updateConfig.provider !== "generic") {
-			errors.push("commercial builds must use ASTRAVIA_UPDATE_PROVIDER=generic");
+		if (updateConfig && !["generic", "github"].includes(updateConfig.provider)) {
+			errors.push("commercial builds must use ASTRAVIA_UPDATE_PROVIDER=generic or github");
 		}
 	} else if (cloudFlag === "false") {
 		if (readValue(env, "ASTRAVIA_SERVER_URL")) errors.push("ASTRAVIA_SERVER_URL must be empty for an open-source build");

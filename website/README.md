@@ -31,16 +31,13 @@ bun run preview    # 预览构建产物 http://localhost:4173
 ## 下载路由
 
 官网的桌面与手机安装包链接分别使用 `https://dl.officebuddy.work/app/v<version>/` 和
-`https://dl.officebuddy.work/client-mobile/`。桌面版的 R2 更新清单使用
-`https://dl.officebuddy.work/desktop/stable/` 或对应的 `test` 通道。
+`https://dl.officebuddy.work/client-mobile/`。桌面版的稳定更新清单统一使用 GitHub Release；
+只有隔离的 `test` 通道继续使用 `https://dl.officebuddy.work/desktop/test/`。
 
-新版本的公开地址由 `upload-release-to-r2.yml` 逐文件验证；发布前也应确认
-`/desktop/stable/latest-mac.yml`、`/desktop/stable/latest.yml` 和
-`/desktop/stable/latest-linux.yml` 返回更新清单，而非官网 HTML。
-正式发布使用 GitHub Environment / repository 中的 `ASTRAVIA_UPDATE_URL`、
-`ASTRAVIA_UPDATE_URL_STABLE` 和 `ASTRAVIA_UPDATE_URL_TEST` 时，也要把仍指向旧域名的值
-更新为 `https://dl.officebuddy.work/desktop/stable` 或对应的 `test` 路径；这些显式配置
-优先于 workflow 中的默认地址。
+新版本的公开安装包地址由 `upload-release-to-r2.yml` 逐文件验证；稳定版客户端读取
+GitHub Release 中的 `latest-mac.yml`、`latest.yml` 和 `latest-linux.yml`。
+只有隔离的 `test` 通道才使用 GitHub Environment / repository 中的
+`ASTRAVIA_UPDATE_URL_TEST`（例如 `https://dl.officebuddy.work/desktop/test`）。
 
 已安装的旧版本会继续读取安装包内的更新源配置。迁移期间必须保留旧域名
 `https://dl.officebuddy.site/desktop/stable` 的更新清单与安装包可访问，才能让这些

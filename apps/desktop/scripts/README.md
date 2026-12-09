@@ -180,7 +180,7 @@ cd apps/desktop && bun run build:main
 所有 `dist:*` / `pack:*` 命令都会先执行 `bun run validate:pack-env`，而且检查发生在清理旧产物、准备原生依赖和编译之前。`prepare-pack.js` 还会复用同一校验器做第二道防线。检查覆盖：
 
 - `ASTRAVIA_CLOUD_ENABLED` 必须明确为 `true`（商业版）或 `false`（开源版）；
-- 商业版必须有合法的服务端 URL，并使用 `generic` 更新源；开源版必须使用 GitHub 更新源；
+- 商业版必须有合法的服务端 URL；稳定版商业版与开源版共用 GitHub 更新源，隔离的 `test` 通道继续使用 `generic` R2 更新源；
 - 两种版本均注册内置 Astravia 官方 GitHub Marketplace；发行方可通过环境变量替换仓库与 ref，配置必须通过 GitHub URL 校验；
 - Windows、macOS、Linux 目标标签、语音开关、生产插件租户；
 - Sentry / PostHog 的 URL、布尔值、采样率及 Source Map 上传变量组合；
@@ -295,7 +295,7 @@ ASTRAVIA_UPDATE_URL=https://releases.astravia.dev/desktop/stable
 
 ### 发布到 GitHub Releases
 
-开源构建使用专用入口。仓库工作流默认将 GitHub Releases 与开源版配对；官方仓库设置 `ASTRAVIA_RELEASE_TARGET=r2` 后切到商业版与 R2：
+开源构建使用专用入口。仓库工作流默认将 GitHub Releases 与开源版配对；商业版稳定构建仍把安装包镜像到 R2 供官网分发，但应用内更新同样读取 GitHub Release：
 
 ```bash
 bun run dist:opensource
@@ -303,6 +303,6 @@ bun run dist:opensource
 
 Windows 的 Inno Setup 安装包是自定义产物，应由仓库的 release workflow（或 `gh release upload`）连同 `latest.yml`、blockmap、MSI 和 ZIP 上传。各操作系统仍应在对应系统的 CI runner 上构建；它们可以共同上传到同一个 GitHub Release。
 
-工作流的 `workflow_dispatch` 默认只执行三平台构建、校验并保留临时 Artifact；选择 `channel=test` 会发布到隔离的 `desktop-test` R2，选择 `channel=stable` 会在 `desktop-production` Environment 审批后进入与匹配 tag 相同的 R2/GitHub 发布 Job。生产 tag 仍必须是 `v<package-version>`；其它 `v*` tag 经轻量 scope Job 判定后跳过打包。所有会发布的构建都要求 macOS 签名与公证。GitHub Release 已经公开后不允许 CI 用 `--clobber` 修改，只能恢复尚未公开的 draft。
+工作流的 `workflow_dispatch` 默认只执行三平台构建、校验并保留临时 Artifact；选择 `channel=test` 会发布到隔离的 `desktop-test` R2，选择 `channel=stable` 会在 `desktop-production` Environment 审批后把安装包镜像到 R2、把更新清单附加到 GitHub Release。生产 tag 仍必须是 `v<package-version>`；其它 `v*` tag 经轻量 scope Job 判定后跳过打包。所有会发布的构建都要求 macOS 签名与公证。GitHub Release 已经公开后不允许 CI 用 `--clobber` 修改，只能恢复尚未公开的 draft。
 
 打包时会从本包 `CHANGELOG.md` 提取与当前版本完全匹配的 `## [version]` 区段作为更新说明。正式发布必须先完成 Changelog 定版；找不到版本区段的本地 QA 构建只告警并省略更新说明。

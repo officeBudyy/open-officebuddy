@@ -4,7 +4,7 @@ import { deriveSiteUrl } from "./site-url.js";
 describe("deriveSiteUrl", () => {
 	it("keeps the gateway port instead of rewriting 8080 to the dead 3000", () => {
 		// 生产部署只暴露 8080，3000 是 new-api 容器内部端口、未映射到宿主。
-		expect(deriveSiteUrl("http://180.76.237.7:8080/api/v1")).toBe("http://180.76.237.7:8080");
+		expect(deriveSiteUrl("http://legacy.example:8080/api/v1")).toBe("http://legacy.example:8080");
 		expect(deriveSiteUrl("http://example.com:8080/api/v1")).toBe("http://example.com:8080");
 	});
 
