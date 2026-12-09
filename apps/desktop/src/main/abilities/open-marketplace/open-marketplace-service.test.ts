@@ -902,7 +902,7 @@ describe("OpenMarketplaceService", () => {
 			config: { mcp: { type: "http", url: "https://mcp.context7.com/mcp" } },
 			origin: { kind: "github-marketplace", sourceId: "astravia-official" },
 		});
-		expect(bundle?.config.members).toEqual([
+		expect(bundle?.config.members).toMatchObject([
 			{
 				type: "plugin",
 				slug: "demo-plugin",

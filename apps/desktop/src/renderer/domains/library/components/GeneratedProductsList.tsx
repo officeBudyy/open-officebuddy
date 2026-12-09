@@ -1,5 +1,6 @@
 import type { LibraryNodeDto, LibraryFileKind } from "@/shared/library-ipc.js";
-import { useEffect, useMemo, useState } from "react";
+import { Button } from "@shared/components/ui/button";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatBytes, kindIcon } from "../lib/library-view";
 import type { GeneratedProductFile, GeneratedProductGroup } from "../lib/generated-products";
@@ -9,8 +10,11 @@ interface Props {
 	favoritePaths: string[];
 	selectedPath: string | null;
 	loading: boolean;
+	onRefresh: () => void;
 	onSelect: (node: LibraryNodeDto) => void;
 	onFavorite: (path: string) => void;
+	onImport: (path: string) => void;
+	importingPath: string | null;
 }
 
 const FILTERS: Array<{ value: "all" | LibraryFileKind; label: string }> = [
@@ -31,18 +35,36 @@ function relativeTime(timestamp: number): string {
 	return new Date(timestamp).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
 }
 
-export function GeneratedProductsList({ groups, favoritePaths, selectedPath, loading, onSelect, onFavorite }: Props): JSX.Element {
+export function GeneratedProductsList({ groups, favoritePaths, selectedPath, loading, onRefresh, onSelect, onFavorite, onImport, importingPath }: Props): JSX.Element {
 	const { t } = useTranslation("common");
 	const [query, setQuery] = useState("");
 	const [filter, setFilter] = useState<"all" | LibraryFileKind>("all");
 	const [favoritesOnly, setFavoritesOnly] = useState(false);
 	const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 	const [expandedTasks, setExpandedTasks] = useState<Set<string>>(new Set());
+	const knownGroupIds = useRef<Set<string>>(new Set());
+	const knownTaskIds = useRef<Set<string>>(new Set());
 
 	useEffect(() => {
 		if (groups.length === 0) return;
-		setExpandedGroups((previous) => previous.size > 0 ? previous : new Set(groups.map((group) => group.id)));
-		setExpandedTasks((previous) => previous.size > 0 ? previous : new Set(groups.flatMap((group) => group.tasks.map((task) => task.id))));
+		const groupIds = new Set(groups.map((group) => group.id));
+		const taskIds = new Set(groups.flatMap((group) => group.tasks.map((task) => task.id)));
+		const newestGroup = groups[0];
+		const newestTask = newestGroup?.tasks[0];
+		setExpandedGroups((previous) => {
+			const next = new Set([...previous].filter((id) => groupIds.has(id)));
+			for (const id of groupIds) if (!knownGroupIds.current.has(id)) next.add(id);
+			if (newestGroup) next.add(newestGroup.id);
+			return next;
+		});
+		setExpandedTasks((previous) => {
+			const next = new Set([...previous].filter((id) => taskIds.has(id)));
+			for (const id of taskIds) if (!knownTaskIds.current.has(id)) next.add(id);
+			if (newestTask) next.add(newestTask.id);
+			return next;
+		});
+		knownGroupIds.current = groupIds;
+		knownTaskIds.current = taskIds;
 	}, [groups]);
 
 	const visibleGroups = useMemo(() => {
@@ -87,12 +109,15 @@ export function GeneratedProductsList({ groups, favoritePaths, selectedPath, loa
 					<input type="checkbox" checked={favoritesOnly} onChange={(event) => setFavoritesOnly(event.target.checked)} />
 					{t("library.myFavorites")}
 				</label>
+				<button type="button" className="h-9 rounded-md border px-3 text-sm hover:bg-accent" onClick={onRefresh} disabled={loading} title={t("library.refreshProducts")}>
+					<span className="icon-[solar--refresh-linear] mr-1" />{t("library.refreshProducts")}
+				</button>
 			</div>
 			<div className="grid grid-cols-[minmax(360px,1fr)_100px_120px_120px_90px] gap-3 border-b px-4 py-3 text-xs font-medium text-muted-foreground">
 				<div>{t("library.productName")}</div><div>{t("library.productType")}</div><div>{t("library.updatedBy")}</div><div>{t("library.updatedAt")}</div><div>{t("library.productSize")}</div>
 			</div>
 			<div className="min-h-0 flex-1 overflow-auto">
-				{loading ? <div className="p-10 text-center text-sm text-muted-foreground">{t("library.loadingProducts")}</div> : visibleGroups.length === 0 ? <div className="p-10 text-center text-sm text-muted-foreground">{t("library.noGeneratedProducts")}</div> : visibleGroups.map((group) => {
+				{loading && groups.length === 0 ? <div className="p-10 text-center text-sm text-muted-foreground">{t("library.loadingProducts")}</div> : visibleGroups.length === 0 ? <div className="p-10 text-center text-sm text-muted-foreground">{t("library.noGeneratedProducts")}</div> : visibleGroups.map((group) => {
 					const groupOpen = expandedGroups.has(group.id);
 					return <section key={group.id}>
 						<button className="flex w-full items-center gap-2 bg-emerald-50/70 px-4 py-3 text-left text-base font-medium text-foreground hover:bg-emerald-100/70" onClick={() => setExpandedGroups((previous) => { const next = new Set(previous); next.has(group.id) ? next.delete(group.id) : next.add(group.id); return next; })}>
@@ -108,6 +133,7 @@ export function GeneratedProductsList({ groups, favoritePaths, selectedPath, loa
 									<div className="flex min-w-0 items-center gap-2">
 										<button className="flex min-w-0 items-center gap-3 text-left" onClick={() => onSelect(nodeFor(file))}><span className={kindIcon(file.kind, "file")} /><span className="truncate" title={file.path}>{file.name}</span></button>
 										<button className={favoritePaths.includes(file.path) ? "text-amber-500" : "text-muted-foreground"} aria-label={t("library.myFavorites")} onClick={(event) => { event.stopPropagation(); onFavorite(file.path); }}>☆</button>
+										{file.kind === "html" ? <Button size="sm" variant="ghost" disabled={importingPath !== null} onClick={() => onImport(file.path)}>{importingPath === file.path ? t("library.importingWorkbench") : t("library.importWorkbench")}</Button> : null}
 									</div>
 									<div className="text-muted-foreground">{file.kind === "html" ? "网站" : file.kind === "excel" ? "表格" : file.kind === "code" ? "代码" : file.kind === "image" ? "图片" : file.kind === "csv" ? "CSV" : file.kind === "other" ? "文件" : file.kind}</div><div className="text-muted-foreground">{t("library.updatedByMe")}</div><div className="text-muted-foreground">{relativeTime(file.modifiedAt)}</div><div className="text-muted-foreground">{formatBytes(file.size)}</div>
 								</div>) : null}

@@ -14,6 +14,11 @@ import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { useEffect, useRef } from "react";
 import { setProductAnalyticsUser } from "../../../telemetry/product-analytics";
 
+// The current OfficeBuddy Server contract lists /api/v1/events/stream as pending.
+// Keep the client-side subscription ready for the server implementation, but do not
+// probe a missing route on every login and fill the console with 404/retry noise.
+const SERVER_EVENTS_STREAM_ENABLED = false;
+
 export function useAuth() {
 	const [token, setToken] = useAtom(authTokenAtom);
 	const [user, setUser] = useAtom(authUserAtom);
@@ -153,7 +158,7 @@ export function useAuth() {
 
 	// SSE: connect when token is available, disconnect on logout
 	useEffect(() => {
-		if (!token) {
+		if (!SERVER_EVENTS_STREAM_ENABLED || !token) {
 			sseClient.disconnect();
 			return;
 		}

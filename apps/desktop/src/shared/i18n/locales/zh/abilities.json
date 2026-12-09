@@ -286,18 +286,43 @@
 			"title": "选择要安装的能力",
 			"description": "选择要从「{{name}}」批量安装的成员。已安装且无需更新的成员不会重复安装。",
 			"nothing": "该套装当前没有可安装或更新的成员。",
-			"confirm": "安装 {{count}} 项"
+			"confirm": "安装 {{count}} 项",
+			"continue": "继续安装",
+			"failed": "以下成员安装失败：{{names}}"
 		},
 		"members": "包含 {{count}} 项能力",
 		"inline": "内联",
 		"missing": "已下架",
 		"memberInstalled": "已安装",
 		"memberNotInstalled": "未安装",
+		"required": "必选",
+		"needsSetup": "待授权",
+		"failed": "安装失败",
+		"dependencyOf": "被依赖：",
+		"setupGroup": "授权组：{{name}}",
+		"role": {
+			"instructions": "技能说明",
+			"connector": "连接器",
+			"runtime": "运行时",
+			"content": "内容",
+			"companion": "配套"
+		},
+		"status": {
+			"uninstalled": "未安装",
+			"partial": "部分安装",
+			"installed": "已安装",
+			"needs_setup": "待授权",
+			"ready": "可用",
+			"degraded": "异常"
+		},
 		"uninstall": {
 			"title": "卸载能力套装",
 			"description": "「{{name}}」本身没有产物，卸载即移除下列成员。可取消勾选保留其中一部分。",
 			"nothing": "该套装当前没有可卸载的成员。",
-			"confirm": "卸载 {{count}} 项"
+			"confirm": "卸载 {{count}} 项",
+			"all": "卸载全部",
+			"dependents": "卸载后，仍保留的成员「{{names}}」将无法正常工作。是否同时卸载？",
+			"otherBundles": "其它组合包「{{names}}」也会受影响。"
 		}
 	},
 	"permission": {

@@ -4,8 +4,100 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { copyFile, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
-import { basename, dirname } from "node:path";
+import { copyFile, mkdir, readdir, readFile, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, join } from "node:path";
+import { classifyFile, linkTablesForHtml } from "./file-types.js";
+
+const BACKUP_DIR_NAME = ".back";
+const MAX_BACKUPS_PER_CSV = 2;
+let lastBackupStamp = 0;
+
+function nextBackupStamp(): number {
+	lastBackupStamp = Math.max(Date.now(), lastBackupStamp + 1);
+	return lastBackupStamp;
+}
+
+async function backupDirectory(filePath: string): Promise<string> {
+	const directory = dirname(filePath);
+	const csvName = basename(filePath);
+	const siblings = await readdir(directory);
+	const htmlNames = siblings.filter((name) => classifyFile(name) === "html");
+	const matching = htmlNames
+		.map((name) => ({ name, base: basename(name, extname(name)) }))
+		.filter(({ base }) => csvName.startsWith(`${base}-`))
+		.sort((left, right) => right.base.length - left.base.length);
+	if (matching[0]) return join(directory, matching[0].base, BACKUP_DIR_NAME);
+	for (const name of htmlNames) {
+		const htmlPath = join(directory, name);
+		const html = await readFile(htmlPath, "utf8").catch(() => "");
+		if (linkTablesForHtml(htmlPath, html, siblings).some((table) => table.name === csvName)) {
+			return join(directory, basename(name, extname(name)), BACKUP_DIR_NAME);
+		}
+	}
+	return join(directory, BACKUP_DIR_NAME);
+}
+
+function backupPath(filePath: string, directory: string, stamp = nextBackupStamp()): string {
+	return join(directory, `${basename(filePath)}.${String(stamp).padStart(13, "0")}-${randomUUID()}.bak`);
+}
+
+async function pruneBackups(filePath: string, directory: string): Promise<void> {
+	const entries = await readdir(directory);
+	const prefix = `${basename(filePath)}.`;
+	const backups = entries
+		.filter((name) => name.startsWith(prefix) && /^\d{13}-[0-9a-f-]{36}\.bak$/.test(name.slice(prefix.length)))
+		.sort()
+		.reverse();
+	await Promise.all(backups.slice(MAX_BACKUPS_PER_CSV).map((name) => unlink(join(directory, name))));
+}
+
+async function organizeBackups(filePath: string): Promise<string> {
+	const directory = await backupDirectory(filePath);
+	const legacyPath = `${filePath}.bak`;
+	const legacyStat = await stat(legacyPath).catch((error: NodeJS.ErrnoException) => {
+		if (error.code === "ENOENT") return null;
+		throw error;
+	});
+	if (legacyStat?.isFile()) {
+		await mkdir(directory, { recursive: true });
+		await rename(legacyPath, backupPath(filePath, directory, Math.trunc(legacyStat.mtimeMs)));
+	}
+	const flatDirectory = join(dirname(filePath), BACKUP_DIR_NAME);
+	if (flatDirectory !== directory) {
+		const flatEntries = await readdir(flatDirectory).catch((error: NodeJS.ErrnoException) => {
+			if (error.code === "ENOENT") return [] as string[];
+			throw error;
+		});
+		const prefix = `${basename(filePath)}.`;
+		for (const name of flatEntries) {
+			if (!name.startsWith(prefix) || !/^\d{13}-[0-9a-f-]{36}\.bak$/.test(name.slice(prefix.length))) continue;
+			await mkdir(directory, { recursive: true });
+			await rename(join(flatDirectory, name), join(directory, name));
+		}
+		await rmdir(flatDirectory).catch((error: NodeJS.ErrnoException) => {
+			if (error.code !== "ENOENT" && error.code !== "ENOTEMPTY") throw error;
+		});
+	}
+	if (await stat(directory).catch(() => null)) await pruneBackups(filePath, directory);
+	return directory;
+}
+
+/** 将旧版本留在 CSV 旁边的 .bak 归入隐藏目录；浏览资料目录时调用。 */
+export async function migrateLegacyCsvBackups(directory: string): Promise<void> {
+	const names = await readdir(directory);
+	const csvNames = new Set<string>();
+	for (const name of names) if (/\.csv\.bak$/i.test(name)) csvNames.add(name.slice(0, -4));
+	const flatDirectory = join(directory, BACKUP_DIR_NAME);
+	const flatNames = await readdir(flatDirectory).catch((error: NodeJS.ErrnoException) => {
+		if (error.code === "ENOENT") return [] as string[];
+		throw error;
+	});
+	for (const name of flatNames) {
+		const match = /^(.*\.csv)\.\d{13}-[0-9a-f-]{36}\.bak$/i.exec(name);
+		if (match) csvNames.add(match[1]);
+	}
+	for (const name of csvNames) await organizeBackups(join(directory, name));
+}
 
 export interface CsvDocument {
 	headers: string[];
@@ -104,7 +196,7 @@ export async function readCsvFile(filePath: string): Promise<CsvDocument & { mti
 }
 
 /**
- * 原子写入：先写同目录临时文件再 rename，写前保留最近一次 .bak。
+ * 原子写入：先写同目录临时文件再 rename，写前在 .back 中保留最近两版。
  * 带 BOM，中文用 Excel 直接打开不乱码。
  */
 export async function writeCsvFile(filePath: string, headers: string[], rows: string[][]): Promise<number> {
@@ -113,11 +205,15 @@ export async function writeCsvFile(filePath: string, headers: string[], rows: st
 	const content = `\uFEFF${serializeCsv(headers, rows)}`;
 	const tempPath = joinTemp(filePath);
 	try {
-		try {
-			await stat(filePath);
-			await copyFile(filePath, `${filePath}.bak`);
-		} catch {
-			// 新文件没有备份。
+		const original = await stat(filePath).catch((error: NodeJS.ErrnoException) => {
+			if (error.code === "ENOENT") return null;
+			throw error;
+		});
+		if (original) {
+			const directory = await organizeBackups(filePath);
+			await mkdir(directory, { recursive: true });
+			await copyFile(filePath, backupPath(filePath, directory));
+			await pruneBackups(filePath, directory);
 		}
 		await writeFile(tempPath, content, "utf8");
 		try {

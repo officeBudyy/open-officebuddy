@@ -4,7 +4,7 @@ import { Button } from "@astravia-org/ui";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { resolveAbilityDetailContent } from "../../lib/ability-presentation";
-import type { AbilitiesModel, AbilityItem } from "../../types";
+import type { AbilitiesModel, AbilityItem, BundleAbility } from "../../types";
 import { AbilityDetailBlocks } from "./AbilityDetailBlocks";
 import { AbilityDetailHeader } from "./AbilityDetailHeader";
 import { AbilityMarkdownBody } from "./AbilityMarkdownBody";
@@ -180,13 +180,17 @@ export function AbilityDetailView({
 					bundle={item}
 					open={bundleInstallDialogOpen}
 					onOpenChange={setBundleInstallDialogOpen}
-					onConfirm={(members) => model.installBundleMembers(item, members)}
+					onConfirm={(members, options) => model.installBundleMembers(item, members, options)}
+					failureIds={model.installFailureIdsByBundle.get(item.id) ?? []}
 				/>
 			) : null}
 
 			{item.type === "bundle" ? (
 				<BundleUninstallDialog
 					bundle={item}
+					bundles={model.allItems.filter(
+						(candidate): candidate is BundleAbility => candidate.type === "bundle",
+					)}
 					open={bundleDialogOpen}
 					onOpenChange={setBundleDialogOpen}
 					onConfirm={(members) => model.uninstallBundleMembers(members)}

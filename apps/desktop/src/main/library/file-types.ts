@@ -15,10 +15,23 @@ export const IGNORED_DIR_NAMES = new Set([
 	".idea",
 	".vscode",
 	".officebuddy",
+	".back",
 	"__pycache__",
 	".venv",
 	"venv",
 ]);
+
+export function isVisibleLibraryFile(name: string): boolean {
+	return !name.startsWith(".") && !/\.csv\.bak$/i.test(name);
+}
+
+export function isLibraryBackupPath(path: string): boolean {
+	return /(?:^|[\\/])\.back(?:[\\/]|$)/i.test(path) || /\.csv\.bak$/i.test(path);
+}
+
+export function isBackupOnlyWorkbenchDirectory(name: string, children: readonly string[], htmlBases: ReadonlySet<string>): boolean {
+	return htmlBases.has(name) && children.includes(".back") && children.every((child) => child.startsWith("."));
+}
 
 const KIND_BY_EXT: Record<string, LibraryFileKind> = {
 	html: "html",

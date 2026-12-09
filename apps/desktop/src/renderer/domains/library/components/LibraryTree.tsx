@@ -168,7 +168,7 @@ export function LibraryTree({
 					</span>
 					<button
 						type="button"
-						className="hidden h-6 w-6 shrink-0 items-center justify-center rounded text-base text-muted-foreground hover:bg-accent hover:text-foreground group-hover:flex"
+						className="invisible flex h-6 w-6 shrink-0 items-center justify-center rounded text-base text-muted-foreground hover:bg-accent hover:text-foreground group-hover:visible"
 						title={t("library.fileActions")}
 						onClick={(event) => {
 							event.stopPropagation();
@@ -186,7 +186,7 @@ export function LibraryTree({
 					{node.changedExternally || node.missing ? (
 						<span className="icon-[solar--refresh-circle-bold] text-xs text-amber-500" />
 					) : null}
-					<span className="hidden text-[10px] text-muted-foreground group-hover:inline">
+					<span className="invisible text-[10px] text-muted-foreground group-hover:visible">
 						{formatBytes(node.size)}
 					</span>
 				</div>

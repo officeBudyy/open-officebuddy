@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app } from "electron";
 import type { LibraryRootDto, LibraryStateDto } from "../../shared/library-ipc.js";
+import { isLibraryBackupPath } from "./file-types.js";
 
 const EMPTY_STATE: LibraryStateDto = { roots: [], recentPaths: [], favoritePaths: [] };
 const MAX_RECENT = 30;
@@ -29,7 +30,7 @@ export async function loadLibraryState(): Promise<LibraryStateDto> {
 				typeof parsed.myMaterialsRootId === "string" && parsed.myMaterialsRootId.length > 0
 					? parsed.myMaterialsRootId
 					: undefined,
-			recentPaths: Array.isArray(parsed.recentPaths) ? parsed.recentPaths.filter(isString) : [],
+			recentPaths: Array.isArray(parsed.recentPaths) ? parsed.recentPaths.filter(isString).filter((path) => !isLibraryBackupPath(path)) : [],
 			favoritePaths: Array.isArray(parsed.favoritePaths) ? parsed.favoritePaths.filter(isString) : [],
 		};
 	} catch {
@@ -43,6 +44,7 @@ export async function saveLibraryState(state: LibraryStateDto): Promise<void> {
 }
 
 export function withRecent(state: LibraryStateDto, path: string): LibraryStateDto {
+	if (isLibraryBackupPath(path)) return state;
 	return {
 		...state,
 		recentPaths: [path, ...state.recentPaths.filter((entry) => entry !== path)].slice(0, MAX_RECENT),

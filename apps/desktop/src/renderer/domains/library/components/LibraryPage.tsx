@@ -1,5 +1,6 @@
 import { Button } from "@shared/components/ui/button";
 import { Input } from "@shared/components/ui/input";
+import { ResizeHandle } from "@shared/components/ResizeHandle";
 import type {
 	LibraryNodeDto,
 	LibraryRootDto,
@@ -8,7 +9,7 @@ import type {
 	LibraryWorkbenchSessionDto,
 } from "@/shared/library-ipc.js";
 import type { FilePreviewContext } from "@astravia-org/theme-ui/file-preview";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CsvTableEditor } from "./CsvTableEditor";
 import { FilePreviewView } from "@/renderer/domains/file-preview/components/FilePreviewView";
@@ -20,6 +21,17 @@ import { kindIcon, kindFromPath } from "../lib/library-view";
 import { loadGeneratedProducts, type GeneratedProductGroup } from "../lib/generated-products";
 
 const EMPTY_STATE: LibraryStateDto = { roots: [], recentPaths: [], favoritePaths: [] };
+const LIBRARY_SIDEBAR_WIDTH_KEY = "officebuddy:library:sidebar-width";
+const LIBRARY_RECENT_WIDTH_KEY = "officebuddy:library:recent-width";
+const MIN_SIDEBAR_WIDTH = 180;
+const MIN_RECENT_WIDTH = 200;
+const MAX_PANE_WIDTH = 520;
+const MIN_CONTENT_WIDTH = 320;
+
+function savedPaneWidth(key: string, fallback: number, minimum: number): number {
+	const stored = Number(localStorage.getItem(key));
+	return Number.isFinite(stored) && stored >= minimum ? Math.min(stored, MAX_PANE_WIDTH) : fallback;
+}
 
 type LibrarySection = "recent" | "products" | "materials";
 
@@ -49,12 +61,21 @@ export function LibraryPage(): JSX.Element {
 	const [error, setError] = useState("");
 	const [productGroups, setProductGroups] = useState<GeneratedProductGroup[]>([]);
 	const [productsLoading, setProductsLoading] = useState(false);
+	const [sidebarWidth, setSidebarWidth] = useState(() => savedPaneWidth(LIBRARY_SIDEBAR_WIDTH_KEY, 280, MIN_SIDEBAR_WIDTH));
+	const [recentWidth, setRecentWidth] = useState(() => savedPaneWidth(LIBRARY_RECENT_WIDTH_KEY, 280, MIN_RECENT_WIDTH));
+	const liveSidebarWidth = useRef(sidebarWidth);
+	const liveRecentWidth = useRef(recentWidth);
+	const layoutRef = useRef<HTMLDivElement>(null);
+	const sidebarRef = useRef<HTMLElement>(null);
+	const recentRef = useRef<HTMLElement>(null);
+	const [importingPath, setImportingPath] = useState<string | null>(null);
 	const [materialsMenuOpen, setMaterialsMenuOpen] = useState(false);
 	const [materialsRootMenuOpen, setMaterialsRootMenuOpen] = useState(false);
 	const [newFolderOpen, setNewFolderOpen] = useState(false);
 	const [newFolderName, setNewFolderName] = useState("");
 	const [newFolderError, setNewFolderError] = useState("");
 	const [newFolderBusy, setNewFolderBusy] = useState(false);
+	const productsRequestRef = useRef(0);
 
 	const reloadState = useCallback((): void => {
 		void window.astravia.library
@@ -64,33 +85,42 @@ export function LibraryPage(): JSX.Element {
 	}, []);
 
 	const reloadProducts = useCallback(async (): Promise<void> => {
+		const requestId = ++productsRequestRef.current;
 		setProductsLoading(true);
 		try {
-			setProductGroups(await loadGeneratedProducts());
+			// 先让主进程注册 Runtime 动态项目根，再进行 fs:stat。
+			// 否则首次刷新可能与 library.state() 并发，触发路径安全校验。
+			const libraryState = await window.astravia.library.state();
+			const groups = await loadGeneratedProducts(libraryState.productRoots?.map((root) => root.path) ?? []);
+			if (requestId === productsRequestRef.current) setProductGroups(groups);
 		} catch (reason) {
-			setError(reason instanceof Error ? reason.message : String(reason));
+			if (requestId === productsRequestRef.current) setError(reason instanceof Error ? reason.message : String(reason));
 		} finally {
-			setProductsLoading(false);
+			if (requestId === productsRequestRef.current) setProductsLoading(false);
 		}
 	}, []);
 
 	useEffect(() => {
 		reloadState();
-		void reloadProducts();
 		return window.astravia.library.onChanged(() => {
 			reloadState();
 			setRefreshToken((token) => token + 1);
 		});
-	}, [reloadProducts, reloadState]);
+	}, [reloadState]);
 
-	// 历史对话生成文件通常发生在会话目录中；会话列表变化时同步刷新“本地产物”。
+	// 进入本地产物页时读取一次；后续更新由列表中的“刷新”按钮显式触发。
+	useEffect(() => {
+		if (section !== "products") return;
+		void reloadProducts();
+	}, [reloadProducts, section]);
+
+	// 会话列表变化只更新资料库状态；本地产物保持当前快照，避免后台自动刷新。
 	useEffect(() => {
 		return window.astravia.session.onSessionsChanged(() => {
 			reloadState();
-			void reloadProducts();
 			setRefreshToken((token) => token + 1);
 		});
-	}, [reloadProducts, reloadState]);
+	}, [reloadState]);
 
 	useEffect(() => {
 		if (!query.trim()) {
@@ -146,6 +176,47 @@ export function LibraryPage(): JSX.Element {
 		if (session) {
 			void window.astravia.library.closeWorkbench(session.token);
 			setSession(null);
+		}
+	};
+
+	const showImportedWorkbench = async (importedPath: string): Promise<void> => {
+		const nextState = await window.astravia.library.state();
+		setState(nextState);
+		setRefreshToken((token) => token + 1);
+		setSection("materials");
+		await select({
+			id: `imported/${importedPath}`,
+			rootId: nextState.myMaterialsRootId ?? "",
+			path: importedPath,
+			name: importedPath.split(/[\\/]/).pop() ?? importedPath,
+			type: "file",
+			kind: "html",
+		});
+	};
+
+	const importWorkbench = async (path: string): Promise<void> => {
+		setImportingPath(path);
+		setError("");
+		try {
+			await showImportedWorkbench(await window.astravia.library.importWorkbench(path));
+		} catch (reason) {
+			setError(reason instanceof Error ? reason.message : String(reason));
+		} finally {
+			setImportingPath(null);
+		}
+	};
+
+	const pickAndImportWorkbench = async (): Promise<void> => {
+		setMaterialsMenuOpen(false);
+		setImportingPath("picker");
+		setError("");
+		try {
+			const path = await window.astravia.library.pickAndImportWorkbench();
+			if (path) await showImportedWorkbench(path);
+		} catch (reason) {
+			setError(reason instanceof Error ? reason.message : String(reason));
+		} finally {
+			setImportingPath(null);
 		}
 	};
 
@@ -218,10 +289,33 @@ export function LibraryPage(): JSX.Element {
 			.finally(() => setNewFolderBusy(false));
 	};
 
+	const resizeSidebar = (delta: number): void => {
+		const available = (layoutRef.current?.clientWidth ?? 0) - (section === "recent" ? recentRef.current?.offsetWidth ?? 0 : 0) - MIN_CONTENT_WIDTH;
+		liveSidebarWidth.current = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_PANE_WIDTH, available, liveSidebarWidth.current + delta));
+		if (sidebarRef.current) sidebarRef.current.style.width = `${liveSidebarWidth.current}px`;
+	};
+	const resizeRecent = (delta: number): void => {
+		const available = (layoutRef.current?.clientWidth ?? 0) - (sidebarRef.current?.offsetWidth ?? 0) - MIN_CONTENT_WIDTH;
+		liveRecentWidth.current = Math.max(MIN_RECENT_WIDTH, Math.min(MAX_PANE_WIDTH, available, liveRecentWidth.current + delta));
+		if (recentRef.current) recentRef.current.style.width = `${liveRecentWidth.current}px`;
+	};
+	const finishSidebarResize = (): void => {
+		setSidebarWidth(liveSidebarWidth.current);
+		localStorage.setItem(LIBRARY_SIDEBAR_WIDTH_KEY, String(liveSidebarWidth.current));
+	};
+	const finishRecentResize = (): void => {
+		setRecentWidth(liveRecentWidth.current);
+		localStorage.setItem(LIBRARY_RECENT_WIDTH_KEY, String(liveRecentWidth.current));
+	};
+
 	return (
 		<div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col">
-			<div className="flex min-h-0 flex-1">
-				{!selected ? <aside className="flex w-48 shrink-0 flex-col border-r bg-muted/20 p-2">
+			<div ref={layoutRef} className="flex min-h-0 flex-1">
+				{!selected ? <aside
+					ref={sidebarRef}
+					className="relative flex shrink-0 flex-col border-r bg-muted/20 p-2"
+					style={{ width: sidebarWidth, maxWidth: `calc(100% - ${section === "recent" ? recentWidth + MIN_CONTENT_WIDTH : MIN_CONTENT_WIDTH}px)` }}
+				>
 					<div className="px-2 pb-2 text-xs font-semibold text-muted-foreground">{t("library.sections")}</div>
 					{([
 						["recent", "library.recent"],
@@ -260,6 +354,10 @@ export function LibraryPage(): JSX.Element {
 														<span className="icon-[solar--add-folder-linear] h-4 w-4" />
 														{t("library.newFolder")}
 													</button>
+													<Button variant="ghost" className="w-full justify-start" onClick={() => void pickAndImportWorkbench()} disabled={importingPath !== null}>
+														<span className="icon-[solar--import-linear] h-4 w-4" />
+														{t("library.importWorkbenchFile")}
+													</Button>
 												</div>
 											) : null}
 										</div>
@@ -312,8 +410,18 @@ export function LibraryPage(): JSX.Element {
 							</div>
 						</>
 					) : null}
+					<ResizeHandle
+						side="right"
+						onResizeStart={() => { liveSidebarWidth.current = sidebarRef.current?.offsetWidth ?? sidebarWidth; }}
+						onResize={resizeSidebar}
+						onResizeEnd={finishSidebarResize}
+					/>
 				</aside> : null}
-				{!selected && section === "recent" ? <aside className="w-80 shrink-0 overflow-hidden border-r">
+				{!selected && section === "recent" ? <aside
+					ref={recentRef}
+					className="relative shrink-0 overflow-hidden border-r"
+					style={{ width: recentWidth, maxWidth: `calc(100% - ${sidebarWidth + MIN_CONTENT_WIDTH}px)` }}
+				>
 					{query.trim() ? (
 						<div className="h-full overflow-auto p-2">
 							<div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground">
@@ -362,7 +470,13 @@ export function LibraryPage(): JSX.Element {
 							)}
 						</div>
 					) : null}
-					</aside> : null}
+					<ResizeHandle
+						side="right"
+						onResizeStart={() => { liveRecentWidth.current = recentRef.current?.offsetWidth ?? recentWidth; }}
+						onResize={resizeRecent}
+						onResizeEnd={finishRecentResize}
+					/>
+				</aside> : null}
 				<main className="min-w-0 flex-1 overflow-hidden">
 					{error ? (
 						<div className="m-4 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</div>
@@ -406,6 +520,9 @@ export function LibraryPage(): JSX.Element {
 							favoritePaths={state.favoritePaths}
 							selectedPath={null}
 							loading={productsLoading}
+							onRefresh={() => void reloadProducts()}
+							onImport={(path) => void importWorkbench(path)}
+							importingPath={importingPath}
 							onSelect={(node) => void select(node)}
 							onFavorite={(path) => {
 								void window.astravia.library.toggleFavorite(path).then(reloadState).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));

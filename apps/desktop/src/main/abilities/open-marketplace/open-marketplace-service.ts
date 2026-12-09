@@ -272,8 +272,13 @@ function toOpenMarketplaceAbility(
 							name: target.name,
 							icon: target.icon,
 							version: target.version,
+							required: member.required,
+							...(member.role ? { role: member.role } : {}),
+							requires: member.requires,
+							...(member.setupGroup ? { setupGroup: member.setupGroup } : {}),
 						};
 					}),
+					installPolicy: ability.config.installPolicy,
 				}
 			: ability.config;
 	return {

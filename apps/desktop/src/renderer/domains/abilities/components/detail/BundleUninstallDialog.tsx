@@ -13,16 +13,18 @@ import type { AbilityItem, BundleAbility } from "../../types";
 import { AbilityIcon } from "../AbilityIcon";
 
 /**
- * bundle 卸载确认：列出将被卸载的成员，且允许逐项取消勾选。
+ * bundle 卸载确认：列出将被卸载的成员、依赖影响，并支持逐项取消勾选。
  * bundle 本身无产物，卸载即「批量卸载选中的成员」。
  */
 export function BundleUninstallDialog({
 	bundle,
+	bundles = [],
 	open,
 	onOpenChange,
 	onConfirm,
 }: {
 	bundle: BundleAbility;
+	bundles?: readonly BundleAbility[];
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onConfirm: (members: AbilityItem[]) => void;
@@ -32,7 +34,6 @@ export function BundleUninstallDialog({
 	const removableIds = removable.map((member) => member.id).join(",");
 	const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set<string>());
 
-	// 打开时默认全选；成员集合变化（安装/卸载后刷新）也重置，避免勾选残留到已不存在的成员。
 	useEffect(() => {
 		if (!open) return;
 		setSelected(new Set(removableIds ? removableIds.split(",") : []));
@@ -47,6 +48,25 @@ export function BundleUninstallDialog({
 		});
 	};
 
+	// 同 bundle 内依赖这个成员的其它成员，以及其它 bundle 引用它的成员，都会受影响。
+	const stillInstalled = (item: AbilityItem): boolean => item.installed && !selected.has(item.id);
+	const dependents = bundle.members
+		.filter((declared) =>
+			bundle.members.some(
+				(source) =>
+					selected.has(`${bundle.memberItems.find((item) => item.slug === source.slug)?.id ?? ""}`) &&
+					source.required !== false &&
+					declared.requires?.some((requirement) => requirement.slug === source.slug),
+			),
+		)
+		.map((declared) => bundle.memberItems.find((item) => item.slug === declared.slug))
+		.filter((item): item is AbilityItem => Boolean(item && stillInstalled(item)));
+	const impactedBundles = bundles.filter(
+		(candidate) =>
+			candidate.id !== bundle.id &&
+			candidate.memberItems.some((member) => selected.has(member.id) && member.installed),
+	);
+
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="max-w-md">
@@ -54,6 +74,17 @@ export function BundleUninstallDialog({
 					<DialogTitle>{t("bundle.uninstall.title")}</DialogTitle>
 					<DialogDescription>{t("bundle.uninstall.description", { name: bundle.title })}</DialogDescription>
 				</DialogHeader>
+
+				{dependents.length > 0 || impactedBundles.length > 0 ? (
+					<div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+						{dependents.length > 0
+							? t("bundle.uninstall.dependents", { names: dependents.map((item) => item.title).join(", ") })
+							: null}
+						{impactedBundles.length > 0
+							? ` ${t("bundle.uninstall.otherBundles", { names: impactedBundles.map((item) => item.title).join(", ") })}`
+							: null}
+					</div>
+				) : null}
 
 				{removable.length === 0 ? (
 					<p className="text-[12px] text-muted-foreground">{t("bundle.uninstall.nothing")}</p>
@@ -85,6 +116,18 @@ export function BundleUninstallDialog({
 					<Button variant="outline" onClick={() => onOpenChange(false)}>
 						{t("actions.cancel")}
 					</Button>
+					{removable.length > 1 ? (
+						<Button
+							variant="outline"
+							disabled={removable.length === 0}
+							onClick={() => {
+								onConfirm(removable);
+								onOpenChange(false);
+							}}
+						>
+							{t("bundle.uninstall.all")}
+						</Button>
+					) : null}
 					<Button
 						variant="destructive"
 						disabled={selected.size === 0}

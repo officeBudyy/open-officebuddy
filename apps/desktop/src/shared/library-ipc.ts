@@ -20,6 +20,8 @@ export const LIBRARY_CHANNELS = {
 	TOGGLE_FAVORITE: "astravia:library:toggle-favorite",
 	RECORD_OPEN: "astravia:library:record-open",
 	OPEN_WORKBENCH: "astravia:library:open-workbench",
+	IMPORT_WORKBENCH: "astravia:library:import-workbench",
+	PICK_IMPORT_WORKBENCH: "astravia:library:pick-import-workbench",
 	CLOSE_WORKBENCH: "astravia:library:close-workbench",
 	WORKBENCH_CALL: "astravia:library:workbench-call",
 	CHANGED: "astravia:library:changed",
@@ -145,6 +147,8 @@ export interface DesktopLibraryApi {
 	toggleFavorite(path: string): Promise<void>;
 	recordOpen(path: string): Promise<void>;
 	openWorkbench(htmlPath: string): Promise<LibraryWorkbenchSessionDto>;
+	importWorkbench(htmlPath: string): Promise<string>;
+	pickAndImportWorkbench(): Promise<string | null>;
 	closeWorkbench(token: string): Promise<void>;
 	workbenchCall(token: string, method: LibraryWorkbenchMethod, args: Record<string, unknown>): Promise<unknown>;
 	onChanged(handler: (payload: { rootIds: string[] }) => void): () => void;

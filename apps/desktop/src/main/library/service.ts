@@ -26,8 +26,9 @@ import { DEFAULT_IM_CONVERSATION_CWD, KB_PROCESSING_CWD } from "../config/deskto
 import { isConversationCwd } from "../conversations/session-paths.js";
 import { listRuntimeSessionProjects } from "../conversations/session-query-service.js";
 import { allowProjectRoot } from "../filesystem/filesystem-service.js";
-import { readCsvFile, writeCsvFile } from "./csv.js";
-import { classifyFile, IGNORED_DIR_NAMES, isTextLike, linkTablesForHtml, tableDisplayName } from "./file-types.js";
+import { migrateLegacyCsvBackups, readCsvFile, writeCsvFile } from "./csv.js";
+import { classifyFile, IGNORED_DIR_NAMES, isBackupOnlyWorkbenchDirectory, isTextLike, isVisibleLibraryFile, linkTablesForHtml, tableDisplayName } from "./file-types.js";
+import { importWorkbenchFiles } from "./import-workbench-files.js";
 import { ensureLibraryDir, loadLibraryState, saveLibraryState, withFavorite, withRecent } from "./state.js";
 
 const MAX_TEXT_CHARS = 2_000_000;
@@ -117,6 +118,10 @@ export class LibraryService {
 			})
 			.map((project) => {
 				const path = resolve(project.cwd);
+				// 本地产物页会随后通过 fs:stat / fs:read-file 读取这些项目目录。
+				// 会话目录来自 Runtime 动态目录，不能只放进 productRoots；必须同步加入
+				// 文件系统授权根，否则产物列表每次刷新都会被安全校验拦截。
+				allowProjectRoot(path);
 				const root: LibraryRootDto = {
 					id: `product-${rootIdFor(path)}`,
 					name: isConversationCwd(path) ? "未分组" : basename(path) || path,
@@ -289,11 +294,17 @@ export class LibraryService {
 	private async listDirectoryAtRoot(root: LibraryRootDto, relPath: string): Promise<LibraryNodeDto[]> {
 		const dir = resolve(root.path, relPath);
 		if (!isWithin(root.path, dir)) throw new Error("路径超出资料目录");
+		await migrateLegacyCsvBackups(dir).catch(() => undefined);
 		const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+		const htmlBases = new Set(entries.filter((entry) => entry.isFile() && classifyFile(entry.name) === "html").map((entry) => basename(entry.name, extname(entry.name))));
+		const backupOnlyDirs = new Set((await Promise.all(entries.filter((entry) => entry.isDirectory() && htmlBases.has(entry.name)).map(async (entry) => {
+			const children = await readdir(join(dir, entry.name)).catch(() => []);
+			return isBackupOnlyWorkbenchDirectory(entry.name, children, htmlBases) ? entry.name : null;
+		}))).filter((name): name is string => name !== null));
 		const visible = entries.filter(
 			(entry) =>
-				(entry.isDirectory() && !IGNORED_DIR_NAMES.has(entry.name)) ||
-				(entry.isFile() && !entry.name.startsWith(".")),
+				(entry.isDirectory() && !IGNORED_DIR_NAMES.has(entry.name) && !backupOnlyDirs.has(entry.name)) ||
+				(entry.isFile() && isVisibleLibraryFile(entry.name)),
 		);
 		const siblingNames = visible.filter((entry) => entry.isFile()).map((entry) => entry.name);
 
@@ -384,7 +395,7 @@ export class LibraryService {
 	): Promise<void> {
 		if (depth > MAX_SEARCH_DEPTH || hits.length >= MAX_SEARCH_HITS) return;
 		const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
-		const files = entries.filter((entry) => entry.isFile() && !entry.name.startsWith("."));
+		const files = entries.filter((entry) => entry.isFile() && isVisibleLibraryFile(entry.name));
 		const dirs = entries.filter((entry) => entry.isDirectory() && !IGNORED_DIR_NAMES.has(entry.name));
 
 		let ownerByCsv: Map<string, string> | undefined;
@@ -503,6 +514,30 @@ export class LibraryService {
 		const session: WorkbenchSession = { token, htmlPath: target, tables, rootId: root.id };
 		this.workbenches.set(token, session);
 		return { token, htmlPath: target, tables };
+	}
+
+	async pickAndImportWorkbench(): Promise<string | null> {
+		await this.ready();
+		const result = await dialog.showOpenDialog({
+			title: "选择 HTML 工作台",
+			properties: ["openFile"],
+			filters: [{ name: "HTML", extensions: ["html", "htm"] }],
+		});
+		if (result.canceled || !result.filePaths[0]) return null;
+		return this.importWorkbench(result.filePaths[0], true);
+	}
+
+	async importWorkbench(htmlPath: string, selectedByUser = false): Promise<string> {
+		await this.ready();
+		if (this.productRoots.size === 0) await this.loadProductRoots();
+		const source = selectedByUser ? resolve(htmlPath) : this.assertPath(htmlPath);
+		if (classifyFile(source) !== "html" || !(await stat(source)).isFile()) throw new Error("请选择 HTML 工作台");
+		const root = this.libraryState.roots.find((entry) => entry.id === this.libraryState.myMaterialsRootId);
+		if (!root) throw new Error("请先设置我的资料目录");
+		if (isWithin(root.path, source)) return source;
+		const importedPath = await importWorkbenchFiles(source, root.path);
+		this.emitChanged([root.id]);
+		return importedPath;
 	}
 
 	closeWorkbench(token: string): void {

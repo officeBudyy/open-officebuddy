@@ -1,5 +1,8 @@
 type SSEEventHandler = (data: unknown) => void;
-const HostEventSource = globalThis.EventSource;
+
+function hostFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+	return globalThis.fetch(input, init);
+}
 
 export type SSEConnectionState = "disconnected" | "connecting" | "connected";
 
@@ -12,12 +15,13 @@ export interface SSEClient {
 }
 
 export function createSSEClient(): SSEClient {
-	let eventSource: EventSource | null = null;
+	let abortController: AbortController | null = null;
 	let state: SSEConnectionState = "disconnected";
 	let retryCount = 0;
 	let retryTimer: ReturnType<typeof setTimeout> | null = null;
 	let currentBaseUrl = "";
 	let currentToken = "";
+	let connectionId = 0;
 
 	const listeners = new Map<string, Set<SSEEventHandler>>();
 	const stateListeners = new Set<(state: SSEConnectionState) => void>();
@@ -48,65 +52,93 @@ export function createSSEClient(): SSEClient {
 		}
 	}
 
-	function addCustomEventListener(es: EventSource, eventType: string): void {
-		es.addEventListener(eventType, ((e: MessageEvent) => {
-			try {
-				const raw = JSON.parse(e.data);
-				// 统一解包：如果服务端返回 {type, payload, timestamp} 结构，只传递 payload
-				const data = raw != null && typeof raw === "object" && "payload" in raw ? raw.payload : raw;
-				emit(eventType, data);
-			} catch {
-				// ignore
-			}
-		}) as EventListener);
-	}
-
 	function doConnect(): void {
-		if (eventSource) {
-			eventSource.close();
-			eventSource = null;
-		}
+		abortController?.abort();
 
 		setState("connecting");
 
-		const url = `${currentBaseUrl}/events/stream?token=${encodeURIComponent(currentToken)}`;
-		const es = new HostEventSource(url);
-		eventSource = es;
+		const id = ++connectionId;
+		const controller = new AbortController();
+		abortController = controller;
+		void openConnection(id, controller);
+	}
 
-		es.addEventListener("connected", (e) => {
-			retryCount = 0;
+	async function openConnection(id: number, controller: AbortController): Promise<void> {
+		let retryable = true;
+		try {
+			const response = await hostFetch(`${currentBaseUrl}/events/stream`, {
+				headers: {
+					Accept: "text/event-stream",
+					Authorization: `Bearer ${currentToken}`,
+				},
+				cache: "no-store",
+				signal: controller.signal,
+			});
+			if (response.status === 404) {
+				// The event stream is optional until the server exposes this route.
+				// Do not retry a permanently unsupported endpoint or flood the console.
+				retryable = false;
+				return;
+			}
+			if (!response.ok) {
+				throw new Error(`SSE request failed with HTTP ${response.status}`);
+			}
+			if (!response.body) {
+				throw new Error("SSE response body is missing");
+			}
+
+			if (id !== connectionId || controller.signal.aborted) return;
 			setState("connected");
-			try {
-				emit("connected", JSON.parse((e as MessageEvent).data));
-			} catch {
-				// ignore
-			}
-		});
+			retryCount = 0;
 
-		es.addEventListener("message", (e) => {
-			try {
-				const data = JSON.parse((e as MessageEvent).data);
-				emit("message", data);
-			} catch {
-				// ignore
+			const reader = response.body.getReader();
+			const decoder = new TextDecoder();
+			let buffer = "";
+			while (true) {
+				const { done, value } = await reader.read();
+				buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+				const blocks = buffer.split(/\r?\n\r?\n/);
+				buffer = blocks.pop() ?? "";
+				for (const block of blocks) {
+					dispatchEventBlock(block);
+				}
+				if (done) break;
 			}
-		});
-
-		// 重新绑定所有已注册的自定义事件类型
-		for (const eventType of listeners.keys()) {
-			if (eventType !== "connected" && eventType !== "message") {
-				addCustomEventListener(es, eventType);
+			if (buffer.trim()) {
+				dispatchEventBlock(buffer);
 			}
+		} catch (error) {
+			if (controller.signal.aborted || id !== connectionId) return;
+			console.warn("[SSE] connection failed:", error);
+		} finally {
+			if (controller.signal.aborted || id !== connectionId) return;
+			abortController = null;
+			setState("disconnected");
+			if (retryable) scheduleRetry();
 		}
+	}
 
-		es.onerror = () => {
-			es.close();
-			if (eventSource === es) {
-				eventSource = null;
-				setState("disconnected");
-				scheduleRetry();
-			}
-		};
+	function dispatchEventBlock(block: string): void {
+		let eventType = "message";
+		const dataLines: string[] = [];
+		for (const line of block.split(/\r?\n/)) {
+			if (line.startsWith(":")) continue;
+			const separator = line.indexOf(":");
+			const field = separator === -1 ? line : line.slice(0, separator);
+			const value = separator === -1 ? "" : line.slice(separator + 1).replace(/^ /, "");
+			if (field === "event") eventType = value || "message";
+			if (field === "data") dataLines.push(value);
+		}
+		if (dataLines.length === 0) return;
+
+		try {
+			const raw = JSON.parse(dataLines.join("\n"));
+			// 统一解包：如果服务端返回 {type, payload, timestamp} 结构，只传递 payload。
+			const data = raw != null && typeof raw === "object" && "payload" in raw ? raw.payload : raw;
+			emit(eventType, data);
+		} catch {
+			// Ignore malformed or non-JSON SSE frames, matching the old EventSource behavior.
+		}
 	}
 
 	function scheduleRetry(): void {
@@ -135,13 +167,12 @@ export function createSSEClient(): SSEClient {
 
 	function disconnect(): void {
 		currentToken = "";
+		connectionId++;
+		abortController?.abort();
+		abortController = null;
 		if (retryTimer) {
 			clearTimeout(retryTimer);
 			retryTimer = null;
-		}
-		if (eventSource) {
-			eventSource.close();
-			eventSource = null;
 		}
 		setState("disconnected");
 	}
@@ -151,11 +182,6 @@ export function createSSEClient(): SSEClient {
 		if (!handlers) {
 			handlers = new Set();
 			listeners.set(eventType, handlers);
-
-			// Register on EventSource if connected
-			if (eventSource && eventType !== "connected" && eventType !== "message") {
-				addCustomEventListener(eventSource, eventType);
-			}
 		}
 		handlers.add(handler);
 

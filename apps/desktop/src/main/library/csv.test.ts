@@ -1,8 +1,8 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseCsvDocument, serializeCsv, validateCsv, writeCsvFile } from "./csv.js";
+import { migrateLegacyCsvBackups, parseCsvDocument, serializeCsv, validateCsv, writeCsvFile } from "./csv.js";
 
 const tempDirs: string[] = [];
 
@@ -44,10 +44,11 @@ describe("CSV 解析与序列化", () => {
 });
 
 describe("CSV 原子写入", () => {
-	it("写入带 BOM 且保留最近一次备份", async () => {
+	it("写入带 BOM，并在隐藏目录中只保留最近两版", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "ob-library-"));
 		tempDirs.push(dir);
 		const path = join(dir, "工作台-日程.csv");
+		await writeFile(join(dir, "工作台.html"), "<h1>工作台</h1>");
 		await writeCsvFile(path, ["id", "事项"], [["1", "日报"]]);
 		await writeCsvFile(
 			path,
@@ -57,9 +58,44 @@ describe("CSV 原子写入", () => {
 				["2", "会议"],
 			],
 		);
+		await writeCsvFile(path, ["id", "事项"], [["3", "计划"]]);
+		await writeCsvFile(path, ["id", "事项"], [["4", "完成"]]);
 
 		expect(await readFile(path, "utf8")).toMatch(/^\uFEFFid,事项/);
-		expect(await readFile(`${path}.bak`, "utf8")).toContain("1,日报\r\n");
-		expect(parseCsvDocument(await readFile(path, "utf8")).rows).toHaveLength(2);
+		expect(await readdir(dir)).toEqual(["工作台", "工作台-日程.csv", "工作台.html"]);
+		const backups = (await readdir(join(dir, "工作台", ".back"))).sort();
+		expect(backups).toHaveLength(2);
+		expect(await readFile(join(dir, "工作台", ".back", backups[0]), "utf8")).toContain("2,会议");
+		expect(await readFile(join(dir, "工作台", ".back", backups[1]), "utf8")).toContain("3,计划");
+		expect(parseCsvDocument(await readFile(path, "utf8")).rows).toEqual([["4", "完成"]]);
+	});
+
+	it("将同级旧 .csv.bak 移到 .back 并保留内容", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "ob-library-"));
+		tempDirs.push(dir);
+		const path = join(dir, "工作台-日程.csv");
+		await writeFile(join(dir, "工作台.html"), "<h1>工作台</h1>");
+		await writeFile(path, "当前数据");
+		await writeFile(`${path}.bak`, "旧备份");
+		await migrateLegacyCsvBackups(dir);
+		expect(await readdir(dir)).toEqual(["工作台", "工作台-日程.csv", "工作台.html"]);
+		const backups = await readdir(join(dir, "工作台", ".back"));
+		expect(backups).toHaveLength(1);
+		expect(await readFile(join(dir, "工作台", ".back", backups[0]), "utf8")).toBe("旧备份");
+	});
+
+	it("将此前放在资料根目录 .back 的备份移到工作台目录", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "ob-library-"));
+		tempDirs.push(dir);
+		await writeFile(join(dir, "工作台.html"), "<h1>工作台</h1>");
+		const path = join(dir, "工作台-日程.csv");
+		await writeFile(path, "id,事项\n1,日报\n");
+		await writeCsvFile(path, ["id", "事项"], [["2", "会议"]]);
+		const nestedBackup = (await readdir(join(dir, "工作台", ".back")))[0];
+		await mkdir(join(dir, ".back"));
+		await rename(join(dir, "工作台", ".back", nestedBackup), join(dir, ".back", nestedBackup));
+		await migrateLegacyCsvBackups(dir);
+		expect(await readdir(join(dir, "工作台", ".back"))).toEqual([nestedBackup]);
+		await expect(readdir(join(dir, ".back"))).rejects.toMatchObject({ code: "ENOENT" });
 	});
 });

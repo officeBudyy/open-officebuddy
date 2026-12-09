@@ -34,6 +34,8 @@ export function createLibraryApi(ipc: IpcRenderer): DesktopLibraryApi {
 		recordOpen: (path) => ipc.invoke(LIBRARY_CHANNELS.RECORD_OPEN, path) as Promise<void>,
 		openWorkbench: (htmlPath) =>
 			ipc.invoke(LIBRARY_CHANNELS.OPEN_WORKBENCH, htmlPath) as Promise<LibraryWorkbenchSessionDto>,
+		importWorkbench: (htmlPath) => ipc.invoke(LIBRARY_CHANNELS.IMPORT_WORKBENCH, htmlPath) as Promise<string>,
+		pickAndImportWorkbench: () => ipc.invoke(LIBRARY_CHANNELS.PICK_IMPORT_WORKBENCH) as Promise<string | null>,
 		closeWorkbench: (token) => ipc.invoke(LIBRARY_CHANNELS.CLOSE_WORKBENCH, token) as Promise<void>,
 		workbenchCall: (token, method: LibraryWorkbenchMethod, args) =>
 			ipc.invoke(LIBRARY_CHANNELS.WORKBENCH_CALL, token, method, args) as Promise<unknown>,

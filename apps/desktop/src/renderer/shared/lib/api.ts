@@ -327,6 +327,13 @@ export type AbilityType = "skill" | "scene" | "mcp" | "plugin" | "bundle";
 /** bundle 不允许嵌套，成员集合恒为一层。 */
 export type AbilityMemberType = Exclude<AbilityType, "bundle">;
 
+export type BundleMemberRole = "instructions" | "connector" | "runtime" | "content" | "companion";
+
+export interface BundleMemberRequirement {
+	type: AbilityMemberType;
+	slug: string;
+}
+
 export interface AbilityMember {
 	type: AbilityMemberType;
 	slug: string;
@@ -337,6 +344,11 @@ export interface AbilityMember {
 	name: string;
 	icon: string;
 	version: string;
+	/** Bundle v2；旧包在服务端归一化为 true。 */
+	required?: boolean;
+	role?: BundleMemberRole;
+	requires?: BundleMemberRequirement[];
+	setupGroup?: string;
 }
 
 /** raw.config：客户端运行时读，按 type 取不同字段。 */
@@ -354,6 +366,8 @@ export interface AbilityConfig {
 	contributions?: AbilityPluginContributions;
 	/** type=bundle：成员清单。 */
 	members?: AbilityMember[];
+	/** type=bundle：v2 默认 all；explicit 只装必选成员及其依赖。 */
+	installPolicy?: "all" | "explicit";
 }
 
 /** 插件内聚的 agent 贡献；Skill 是否在插件详情中展示由其 presentation 策略决定。 */
@@ -523,6 +537,8 @@ export interface MarketAbility {
 	tags: string[];
 	/** 产物摘要，安装前校验；mcp / bundle 恒为空。 */
 	sha256: string;
+	/** 配置结构版本；开源市场条目由目录 manifest 提供。 */
+	configVersion?: number;
 	download_count: number;
 	config: AbilityConfig;
 	detail: AbilityDetail;

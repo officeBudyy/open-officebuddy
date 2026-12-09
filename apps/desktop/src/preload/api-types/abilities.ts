@@ -151,6 +151,13 @@ export interface LocalAbilityPresentation {
 /** 运行时派生索引；内容来源仍是每个内置或已安装能力包自己的声明。 */
 export type LocalAbilityPresentations = Record<string, LocalAbilityPresentation>;
 
+export type OpenMarketplaceBundleMemberRole = "instructions" | "connector" | "runtime" | "content" | "companion";
+
+export interface OpenMarketplaceBundleRequirement {
+	type: "skill" | "scene" | "mcp" | "plugin";
+	slug: string;
+}
+
 export interface OpenMarketplaceBundleMember {
 	type: "skill" | "scene" | "mcp" | "plugin";
 	slug: string;
@@ -158,6 +165,11 @@ export interface OpenMarketplaceBundleMember {
 	name: string;
 	icon: string;
 	version: string;
+	/** Bundle v2; absent on v1 bundles means required. */
+	required?: boolean;
+	role?: OpenMarketplaceBundleMemberRole;
+	requires?: OpenMarketplaceBundleRequirement[];
+	setupGroup?: string;
 }
 
 export interface OpenMarketplaceAbilityConfig {
@@ -180,6 +192,7 @@ export interface OpenMarketplaceAbilityConfig {
 	permissions?: string[];
 	commands?: string[];
 	members?: OpenMarketplaceBundleMember[];
+	installPolicy?: "all" | "explicit";
 }
 
 export interface OpenMarketplaceAbility {

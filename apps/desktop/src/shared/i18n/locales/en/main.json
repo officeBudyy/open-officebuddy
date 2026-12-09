@@ -78,6 +78,11 @@
 		"failedTitle": "Plugin Installation Failed",
 		"failedMessage": "{{file}} is not a valid officeBuddy plugin package or is incompatible with this version."
 	},
+	"oauthLoopback": {
+		"title": "Authorization complete",
+		"description": "Returning to officeBuddy. Check your sign-in status in the app.",
+		"closeHint": "If this page stays open, you can close this tab."
+	},
 	"mcpOAuth": {
 		"authorizationSuccessful": "Authorization successful",
 		"authorizationFailed": "Authorization failed",

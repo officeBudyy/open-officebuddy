@@ -36,14 +36,52 @@ export function resolveGeneratedPath(cwd: string, path: string): string {
 	return `${cwd.replace(/[\\/]+$/, "")}/${relative}`;
 }
 
+const FILE_OUTPUT_TOOLS = new Set([
+	"apply_patch",
+	"create_file",
+	"doc_to_pdf",
+	"edit",
+	"export",
+	"export_file",
+	"html_to_pdf",
+	"patch",
+	"render",
+	"save_file",
+	"write",
+	"write_file",
+]);
+
+const FILE_PATH_ARGUMENTS = [
+	"path",
+	"filePath",
+	"file_path",
+	"filename",
+	"fileName",
+	"output",
+	"outputPath",
+	"output_path",
+	"targetPath",
+	"target_path",
+] as const;
+
+function addPathArgument(modified: Set<string>, value: unknown): void {
+	if (typeof value === "string" && value.trim()) modified.add(value.trim());
+	if (!Array.isArray(value)) return;
+	for (const item of value) {
+		if (typeof item === "string" && item.trim()) modified.add(item.trim());
+		else if (item && typeof item === "object") {
+			for (const key of FILE_PATH_ARGUMENTS) addPathArgument(modified, (item as Record<string, unknown>)[key]);
+		}
+	}
+}
+
 export function extractModifiedPaths(history: HistoryEntry[]): string[] {
 	const modified = new Set<string>();
 	for (const entry of history) {
 		if (entry.type !== "message" || entry.message.role !== "assistant") continue;
 		for (const block of entry.message.content) {
-			if (block.type !== "toolCall" || (block.name !== "write" && block.name !== "edit")) continue;
-			const path = block.arguments.path;
-			if (typeof path === "string" && path.trim()) modified.add(path.trim());
+			if (block.type !== "toolCall" || !FILE_OUTPUT_TOOLS.has(block.name)) continue;
+			for (const key of FILE_PATH_ARGUMENTS) addPathArgument(modified, block.arguments[key]);
 		}
 	}
 	return [...modified];
@@ -51,6 +89,12 @@ export function extractModifiedPaths(history: HistoryEntry[]): string[] {
 
 function baseName(path: string): string {
 	return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+}
+
+function isPathWithin(root: string, target: string): boolean {
+	const normalizedRoot = root.replace(/[\\/]+$/, "");
+	const normalizedTarget = target.replace(/[\\/]+$/, "");
+	return normalizedTarget === normalizedRoot || normalizedTarget.startsWith(`${normalizedRoot}/`);
 }
 
 function projectName(cwd: string): string {
@@ -64,6 +108,7 @@ function projectName(cwd: string): string {
 async function loadTask(
 	project: ProjectInfo,
 	session: DesktopSessionHistoryInfo,
+	allowedRoots: readonly string[] | undefined,
 ): Promise<GeneratedProductTask | null> {
 	if (session.access.readHistory === false) return null;
 	const snapshot = await window.astravia.session.openViewer(session.path).catch(() => null);
@@ -73,6 +118,9 @@ async function loadTask(
 		await Promise.all(
 			paths.map(async (path): Promise<GeneratedProductFile | null> => {
 				const absolutePath = resolveGeneratedPath(session.cwd || project.cwd, path);
+				// 只读取 LibraryService 已确认的本地产物项目根，避免把历史会话中
+				// 残留的外部路径交给通用 fs IPC，触发路径安全校验错误。
+				if (allowedRoots && !allowedRoots.some((root) => isPathWithin(root, absolutePath))) return null;
 				const metadata = await window.astravia.fs.stat(absolutePath).catch(() => null);
 				if (!metadata) return null;
 				return {
@@ -96,14 +144,14 @@ async function loadTask(
 	};
 }
 
-export async function loadGeneratedProducts(): Promise<GeneratedProductGroup[]> {
+export async function loadGeneratedProducts(allowedRoots?: readonly string[]): Promise<GeneratedProductGroup[]> {
 	const projects = await window.astravia.session.listProjects();
 	const tasks = (
 		await Promise.all(
 			projects.flatMap((project) =>
 				window.astravia.session
 					.listSessions(project.cwd)
-					.then((sessions) => Promise.all(sessions.map((session) => loadTask(project, session))))
+					.then((sessions) => Promise.all(sessions.map((session) => loadTask(project, session, allowedRoots))))
 					.catch(() => []),
 			),
 		)

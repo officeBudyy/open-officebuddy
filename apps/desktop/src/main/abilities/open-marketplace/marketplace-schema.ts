@@ -206,6 +206,15 @@ const mcpAbilitySchema = abilityBaseSchema.extend({
 		.passthrough()
 		.default({}),
 });
+/** Bundle v2: a member's job in the bundle. Purely descriptive except for `connector` setup prompts. */
+export const BUNDLE_MEMBER_ROLES = ["instructions", "connector", "runtime", "content", "companion"] as const;
+const bundleMemberRoleSchema = z.enum(BUNDLE_MEMBER_ROLES);
+const bundleRequirementSchema = z
+	.object({
+		type: z.enum(["skill", "scene", "mcp", "plugin"]),
+		slug: z.string().regex(SLUG_PATTERN),
+	})
+	.strict();
 const bundleMemberSchema = z.object({
 	type: z.enum(["skill", "scene", "mcp", "plugin"]),
 	slug: z.string().regex(SLUG_PATTERN),
@@ -213,11 +222,24 @@ const bundleMemberSchema = z.object({
 	source: sourceSchema.optional(),
 	/** Schema v3 bundle-only plugins keep release metadata in the index. */
 	releases: z.array(pluginReleaseSchema).min(1).optional(),
+	/** v2: optional members may be left out under `installPolicy: "explicit"`. */
+	required: z.boolean().default(true),
+	role: bundleMemberRoleSchema.optional(),
+	/** v2: other members (or listed abilities) that must be installed alongside this one. */
+	requires: z.array(bundleRequirementSchema).max(16).default([]),
+	/** v2: members sharing a group complete authorization together. */
+	setupGroup: z.string().regex(SLUG_PATTERN).optional(),
 });
 const bundleAbilitySchema = abilityBaseSchema.extend({
 	type: z.literal("bundle"),
 	source: sourceSchema.optional(),
-	config: z.object({ members: z.array(bundleMemberSchema).min(1) }).passthrough(),
+	config: z
+		.object({
+			members: z.array(bundleMemberSchema).min(1),
+			/** v2: `all` installs every member; `explicit` only installs required members and their dependencies. */
+			installPolicy: z.enum(["all", "explicit"]).default("all"),
+		})
+		.passthrough(),
 });
 
 export const marketplaceAbilitySchema = z.discriminatedUnion("type", [
@@ -288,7 +310,55 @@ export function normalizeMarketplaceSourcePath(value: string): string {
 	return normalized;
 }
 
+const BUNDLE_V2_MEMBER_FIELDS = ["required", "role", "requires", "setupGroup"] as const;
+
+/** v2 fields change installation semantics; a v1 bundle must not silently acquire them. */
+function assertBundleConfigVersions(input: unknown): void {
+	if (input == null || typeof input !== "object" || Array.isArray(input)) return;
+	const abilities = (input as Record<string, unknown>).abilities;
+	if (!Array.isArray(abilities)) return;
+	for (const ability of abilities) {
+		if (ability == null || typeof ability !== "object" || Array.isArray(ability)) continue;
+		const candidate = ability as Record<string, unknown>;
+		if (candidate.type !== "bundle") continue;
+		const config = candidate.config;
+		if (config == null || typeof config !== "object" || Array.isArray(config)) continue;
+		const members = (config as Record<string, unknown>).members;
+		const usesV2 =
+			"installPolicy" in config ||
+			(Array.isArray(members) &&
+				members.some(
+					(member) =>
+						member != null &&
+						typeof member === "object" &&
+						!Array.isArray(member) &&
+						BUNDLE_V2_MEMBER_FIELDS.some((field) => field in member),
+				));
+		if (Array.isArray(members)) {
+			for (const member of members) {
+				if (member == null || typeof member !== "object" || Array.isArray(member)) continue;
+				const requirements = (member as Record<string, unknown>).requires;
+				if (!Array.isArray(requirements)) continue;
+				for (const requirement of requirements) {
+					if (
+						requirement != null &&
+						typeof requirement === "object" &&
+						!Array.isArray(requirement) &&
+						(requirement as Record<string, unknown>).type === "bundle"
+					) {
+						throw new Error(`Bundle cannot depend on a bundle: ${String(candidate.slug)}`);
+					}
+				}
+			}
+		}
+		if (!usesV2) continue;
+		const configVersion = typeof candidate.configVersion === "number" ? candidate.configVersion : 1;
+		if (configVersion < 2) throw new Error(`Bundle v2 fields require configVersion >= 2: ${String(candidate.slug)}`);
+	}
+}
+
 export function parseMarketplaceManifest(input: unknown): MarketplaceManifest {
+	assertBundleConfigVersions(input);
 	if (input != null && typeof input === "object" && !Array.isArray(input)) {
 		const abilities = (input as Record<string, unknown>).abilities;
 		if (Array.isArray(abilities)) {
@@ -329,6 +399,7 @@ export function parseMarketplaceManifest(input: unknown): MarketplaceManifest {
 	for (const ability of manifest.abilities) {
 		if (ability.type !== "bundle") continue;
 		const memberIds = new Set<string>();
+		const declared = new Map<string, MarketplaceBundleMember>();
 		for (const member of ability.config.members) {
 			if (member.releases && (member.type !== "plugin" || !member.source)) {
 				throw new Error(`Only bundle-only plugin members can declare releases: ${member.slug}`);
@@ -345,7 +416,9 @@ export function parseMarketplaceManifest(input: unknown): MarketplaceManifest {
 			assertAbilityForm(member.type, member.form, member.source?.path);
 			const memberId = `${member.type}:${member.slug}`;
 			if (memberIds.has(memberId)) throw new Error(`Duplicate bundle member: ${memberId}`);
+			if (declared.has(member.slug)) throw new Error(`Ambiguous bundle member slug: ${ability.slug}:${member.slug}`);
 			memberIds.add(memberId);
+			declared.set(member.slug, member);
 			const target = bySlug.get(member.slug);
 			if (member.releases) {
 				if (target) throw new Error(`Listed plugin must keep releases on its own entry: ${member.slug}`);
@@ -358,9 +431,54 @@ export function parseMarketplaceManifest(input: unknown): MarketplaceManifest {
 			if ((!target && !member.source) || (target && target.type !== member.type)) {
 				throw new Error(`Bundle member not found in marketplace: ${memberId}`);
 			}
+			if (target?.source && member.source && target.source.path !== member.source.path) {
+				throw new Error(`Conflicting bundle member source: ${memberId}`);
+			}
 		}
+		assertBundleDependencies(ability.slug, ability.config.members, declared, bySlug);
 	}
 	return manifest;
+}
+
+/** Dependencies are a DAG over declared members; listed abilities may be referenced but never nested. */
+function assertBundleDependencies(
+	bundleSlug: string,
+	members: MarketplaceBundleMember[],
+	declared: ReadonlyMap<string, MarketplaceBundleMember>,
+	bySlug: ReadonlyMap<string, MarketplaceAbilityManifest>,
+): void {
+	const edges = new Map<string, string[]>();
+	for (const member of members) {
+		const targets: string[] = [];
+		for (const requirement of member.requires) {
+			const memberKey = `${requirement.type}:${requirement.slug}`;
+			if (declared.has(requirement.slug) && declared.get(requirement.slug)?.type !== requirement.type) {
+				throw new Error(`Bundle dependency type mismatch: ${bundleSlug}:${memberKey}`);
+			}
+			const local = declared.get(requirement.slug);
+			const listed = bySlug.get(requirement.slug);
+			if (!local && (!listed || listed.type === "bundle")) {
+				throw new Error(`Bundle dependency not found: ${bundleSlug}:${memberKey}`);
+			}
+			if (listed?.type === "bundle") throw new Error(`Bundle cannot depend on a bundle: ${bundleSlug}:${memberKey}`);
+			if (requirement.slug === member.slug && requirement.type === member.type) {
+				throw new Error(`Bundle dependency cycle: ${bundleSlug}:${memberKey}`);
+			}
+			if (local) targets.push(requirement.slug);
+		}
+		edges.set(member.slug, targets);
+	}
+	const visiting = new Set<string>();
+	const visited = new Set<string>();
+	const visit = (slug: string): void => {
+		if (visiting.has(slug)) throw new Error(`Bundle dependency cycle: ${bundleSlug}:${slug}`);
+		if (visited.has(slug)) return;
+		visiting.add(slug);
+		for (const target of edges.get(slug) ?? []) visit(target);
+		visiting.delete(slug);
+		visited.add(slug);
+	};
+	for (const member of members) visit(member.slug);
 }
 
 function assertPluginReleases(

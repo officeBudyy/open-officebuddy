@@ -14,6 +14,7 @@ import type {
 	UpdateMarketplaceSourceInput,
 } from "@preload/api";
 import type { AbilityDetail, AbilityMember, AbilityType, MarketAbility } from "@shared/lib/api";
+import type { BundleStatus } from "./lib/bundle-plan";
 import type { McpSettingsModel } from "../settings/components/useMcpSettingsModel";
 import type { BuiltinMcpPreset } from "../settings/mcp/builtin-mcp-presets";
 
@@ -180,6 +181,8 @@ export interface BundleAbility extends AbilityBase {
 	members: AbilityMember[];
 	/** 已在本地解析出的成员条目；引用不存在时缺项。 */
 	memberItems: AbilityItem[];
+	/** 由成员安装/授权/版本状态派生，不写入台账。 */
+	bundleStatus?: BundleStatus;
 }
 
 export type AbilityItem = SkillAbility | McpAbility | PluginAbility | BundleAbility;
@@ -232,8 +235,14 @@ export interface AbilitiesModel {
 	refresh: () => void;
 	refreshLocalInstallState: () => Promise<void>;
 	install: (item: AbilityItem) => void;
-	/** 安装 bundle 时只处理用户勾选的成员。 */
-	installBundleMembers: (bundle: BundleAbility, members: AbilityItem[]) => void;
+	/** 安装 bundle 时只处理用户勾选的成员；必选成员由执行层补齐。 */
+	installBundleMembers: (
+		bundle: BundleAbility,
+		members: AbilityItem[],
+		options?: { keepPartial?: boolean },
+	) => void;
+	installFailureIdsByBundle: ReadonlyMap<string, string[]>;
+	retryBundleInstall: (bundle: BundleAbility) => void;
 	uninstall: (item: AbilityItem) => void;
 	toggle: (item: AbilityItem) => void;
 	setup: (item: McpAbility) => void;

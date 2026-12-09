@@ -53,6 +53,10 @@ export function registerLibraryIpc(): void {
 	ipcMain.handle(LIBRARY_CHANNELS.OPEN_WORKBENCH, (_event, htmlPath: unknown) =>
 		service.openWorkbench(text(htmlPath, "htmlPath")),
 	);
+	ipcMain.handle(LIBRARY_CHANNELS.IMPORT_WORKBENCH, (_event, htmlPath: unknown) =>
+		service.importWorkbench(text(htmlPath, "htmlPath")),
+	);
+	ipcMain.handle(LIBRARY_CHANNELS.PICK_IMPORT_WORKBENCH, () => service.pickAndImportWorkbench());
 	ipcMain.handle(LIBRARY_CHANNELS.CLOSE_WORKBENCH, (_event, token: unknown) => {
 		if (typeof token === "string") service.closeWorkbench(token);
 	});

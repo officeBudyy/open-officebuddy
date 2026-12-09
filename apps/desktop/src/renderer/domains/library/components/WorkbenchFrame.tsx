@@ -13,12 +13,15 @@ export function WorkbenchFrame({ session }: Props): JSX.Element {
 	const { t } = useTranslation("common");
 	const frameRef = useRef<HTMLIFrameElement>(null);
 	const [srcDoc, setSrcDoc] = useState("");
+	const [loadedSrcDoc, setLoadedSrcDoc] = useState<string | null>(null);
 	const [error, setError] = useState("");
 	const [stale, setStale] = useState(false);
 	const [reloadKey, setReloadKey] = useState(0);
 
 	useEffect(() => {
 		let alive = true;
+		setSrcDoc("");
+		setLoadedSrcDoc(null);
 		setError("");
 		window.astravia.library
 			.readText(session.htmlPath)
@@ -89,6 +92,8 @@ export function WorkbenchFrame({ session }: Props): JSX.Element {
 		});
 	}, [session.token, session.tables]);
 
+	const loaded = srcDoc.length > 0 && loadedSrcDoc === srcDoc;
+
 	return (
 		<div className="flex h-full min-h-0 flex-col gap-2">
 			{stale ? (
@@ -107,13 +112,19 @@ export function WorkbenchFrame({ session }: Props): JSX.Element {
 				</div>
 			) : null}
 			{error ? <div className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</div> : null}
-			<iframe
-				ref={frameRef}
-				title={t("library.workbenchTitle")}
-				className="h-full min-h-0 w-full flex-1 rounded-md border bg-background"
-				sandbox="allow-scripts allow-forms allow-modals"
-				srcDoc={srcDoc}
-			/>
+			<div aria-busy={!loaded && !error} className="relative min-h-0 flex-1 overflow-hidden rounded-md border bg-background">
+				{!loaded && !error ? <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{t("library.loading")}</div> : null}
+				{srcDoc ? (
+					<iframe
+						ref={frameRef}
+						title={t("library.workbenchTitle")}
+						className={`absolute inset-0 h-full w-full border-0 bg-background ${loaded ? "opacity-100" : "opacity-0"}`}
+						sandbox="allow-scripts allow-forms allow-modals"
+						srcDoc={srcDoc}
+						onLoad={() => setLoadedSrcDoc(srcDoc)}
+					/>
+				) : null}
+			</div>
 		</div>
 	);
 }

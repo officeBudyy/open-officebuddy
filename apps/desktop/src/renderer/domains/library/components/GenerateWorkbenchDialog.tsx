@@ -22,7 +22,7 @@ export function GenerateWorkbenchDialog({ roots, selected, defaultOpen, onClose 
 	const navigate = useNavigate();
 	const [name, setName] = useState("打工人工作台");
 	const [projectName, setProjectName] = useState("未分组");
-	const [saveMode, setSaveMode] = useState<"product" | "materials">("product");
+	const [saveMode, setSaveMode] = useState<"product" | "materials">("materials");
 	const [requirement, setRequirement] = useState(DEFAULT_REQUIREMENT);
 	const [rootId, setRootId] = useState(roots[0]?.id ?? "");
 	const [busy, setBusy] = useState(false);
@@ -54,6 +54,7 @@ export function GenerateWorkbenchDialog({ roots, selected, defaultOpen, onClose 
 				`1. 输出 ${name}.html 以及一到多张 ${name}-<数据表名>.csv，全部放在上述目录。`,
 				"2. HTML 只能通过 window.officeBuddy.workbench.readData('<csv 文件名>') 读取表格，返回 { headers, rows }；写回用 writeData('<csv 文件名>', rows)。",
 				"3. 不要直接读取本地路径、不要发网络请求、不要让用户配置 JSON。",
+				"3a. 页面在 officeBuddy 资料库内运行；浏览器直接打开时只提示用户返回资料库，不要把浏览器预览当作可写工作台。",
 				"4. CSV 第一行为字段名，日期 YYYY-MM-DD，时间 HH:mm，状态使用固定值。",
 				"5. 生成后在回复里列出所有产出文件的绝对路径。",
 			].join("\n");

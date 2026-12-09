@@ -38,6 +38,7 @@ import type {
 	PluginAbility,
 	SkillAbility,
 } from "../types";
+import { deriveBundleStatus } from "./bundle-plan";
 import { buildMarketAbilityId, getMarketCatalogSource, getOpenCatalogOrigin } from "./merge-ability-catalogs";
 
 /**
@@ -634,7 +635,7 @@ export function buildBundleAbilities(
 		const installable = memberItems.filter((item) => !item.readonly);
 		// 解析不到的成员（已下架 / 未上架）视为未满足，否则 bundle 会假装已装完
 		const installed = declared.length > 0 && resolved.every((item) => Boolean(item?.readonly || item?.installed));
-		items.push({
+		const bundle: BundleAbility = {
 			type: "bundle",
 			id: buildMarketAbilityId(entry),
 			slug: entry.slug,
@@ -662,7 +663,9 @@ export function buildBundleAbilities(
 			members: declared,
 			memberItems,
 			searchTerms: terms(entry.slug, entry.name, entry.description, entry.tags),
-		});
+		};
+		bundle.bundleStatus = deriveBundleStatus(bundle);
+		items.push(bundle);
 	}
 	return items;
 }
