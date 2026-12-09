@@ -12,7 +12,7 @@ import {
 } from "./prompt-document.js";
 import { formatModelVisibleSkills, type ModelVisibleSkill } from "./skill-prompt.js";
 
-const SUBCONSCIOUS = `**Your name is Astravia. You are an AI assistant.**`;
+const SUBCONSCIOUS = `**Your name is officeBuddy. You are an AI assistant.**`;
 
 /** Tool descriptions for system prompt */
 const builtInToolDescriptions: Record<string, string> = {
