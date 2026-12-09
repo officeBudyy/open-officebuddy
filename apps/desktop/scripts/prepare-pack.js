@@ -21,6 +21,7 @@ import { resolvePackagedNativeDependencies } from "./packaged-native-dependencie
 import { resolveReleaseInfo } from "./resolve-release-info.mjs";
 import { prepareSpeechModels, SPEECH_MODEL_RESOURCE_ROOT } from "./fetch-speech-models.mjs";
 import { prepareVendorRuntimes } from "./fetch-vendor-runtimes.mjs";
+import { stageDepTree } from "./stage-dependency-tree.mjs";
 import {
 	resolveSpeechInputBuildConfig,
 	resolveSpeechInputTargetTags,
@@ -194,25 +195,6 @@ const packagedNativeDependencies = resolvePackagedNativeDependencies(resolvePlat
 });
 const externalDeps = packagedNativeDependencies.required;
 const optionalExternalDeps = packagedNativeDependencies.optional;
-
-// Copy an external dep plus its full production-dependency closure into the
-// staged node_modules. app-builder-lib 26's bun collector walks each package's
-// declared `dependencies` and hard-fails when one is missing from the staged
-// tree (e.g. uiohook-napi → node-gyp-build, electron-liquid-glass → bindings /
-// node-addon-api). Transitive deps are nested under the owner's node_modules so
-// both the collector and runtime require() resolve them; the asarUnpack glob
-// `node_modules/<dep>/**/*` then unpacks them alongside the native module.
-function stageDepTree(dep, sourceDir, destDir, seen = new Set()) {
-	cpSync(sourceDir, destDir, { recursive: true });
-	const pkg = JSON.parse(readFileSync(join(sourceDir, "package.json"), "utf8"));
-	for (const transDep of Object.keys(pkg.dependencies ?? {})) {
-		const key = `${dep}>${transDep}`;
-		if (seen.has(key)) continue;
-		seen.add(key);
-		const transDir = resolveInstalledPackageRoot(transDep, sourceDir);
-		stageDepTree(transDep, transDir, join(destDir, "node_modules", transDep), seen);
-	}
-}
 
 function toExternalDepInfo(dep) {
 	const dir = resolveInstalledPackageRoot(dep, projectRoot);
