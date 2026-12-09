@@ -284,6 +284,11 @@
 		"@lydell/node-pty-linux-x64": "1.0.2",
 		"@lydell/node-pty-win32-arm64": "1.0.2",
 		"@lydell/node-pty-win32-x64": "1.0.2",
-		"sherpa-onnx-win-x64": "1.13.5"
+		"sherpa-onnx-win-x64": "1.13.5",
+		"sqlite-vec-darwin-arm64": "0.1.9",
+		"sqlite-vec-darwin-x64": "0.1.9",
+		"sqlite-vec-linux-arm64": "0.1.9",
+		"sqlite-vec-linux-x64": "0.1.9",
+		"sqlite-vec-windows-x64": "0.1.9"
 	}
 }
