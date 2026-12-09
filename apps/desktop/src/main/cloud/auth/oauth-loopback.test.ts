@@ -5,11 +5,12 @@ vi.mock("../../logger.js", () => ({
 }));
 vi.mock("../../i18n/index.js", () => ({
 	getAppLanguage: () => "zh",
-	mainT: (key: string) => ({
-		"oauthLoopback.title": "授权已完成",
-		"oauthLoopback.description": "正在返回 officeBuddy，请在应用中查看登录状态。",
-		"oauthLoopback.closeHint": "如果此页面没有自动关闭，可直接关闭此标签页。",
-	})[key] ?? key,
+	mainT: (key: string) =>
+		({
+			"oauthLoopback.title": "授权已完成",
+			"oauthLoopback.description": "正在返回 officeBuddy，请在应用中查看登录状态。",
+			"oauthLoopback.closeHint": "如果此页面没有自动关闭，可直接关闭此标签页。",
+		})[key] ?? key,
 }));
 
 const { ensureLoopbackCallbackUrl, setLoopbackCallbackHandler } = await import("./oauth-loopback.js");

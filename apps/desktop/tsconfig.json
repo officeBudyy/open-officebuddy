@@ -70,6 +70,7 @@
 			"@astravia/runtime-mcp/*": ["../../packages/runtime-mcp/src/*"],
 			"@astravia/runtime-knowledge": ["../../packages/runtime-knowledge/src/index.ts"],
 			"@astravia/runtime-knowledge/*": ["../../packages/runtime-knowledge/src/*"],
+			"@astravia/runtime-knowledge-index": ["../../packages/runtime-knowledge-index/src/index.ts"],
 			"@astravia/runtime-storage": ["../../packages/runtime-storage/src/index.ts"],
 			"@astravia/runtime-storage/*": ["../../packages/runtime-storage/src/*"],
 			"@astravia/runtime-node": ["../../packages/runtime-node/src/index.ts"],
