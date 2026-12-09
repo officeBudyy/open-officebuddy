@@ -14,9 +14,9 @@ import type {
 	UpdateMarketplaceSourceInput,
 } from "@preload/api";
 import type { AbilityDetail, AbilityMember, AbilityType, MarketAbility } from "@shared/lib/api";
-import type { BundleStatus } from "./lib/bundle-plan";
 import type { McpSettingsModel } from "../settings/components/useMcpSettingsModel";
 import type { BuiltinMcpPreset } from "../settings/mcp/builtin-mcp-presets";
+import type { BundleStatus } from "./lib/bundle-plan";
 
 /**
  * 能力市场分区：
@@ -236,11 +236,7 @@ export interface AbilitiesModel {
 	refreshLocalInstallState: () => Promise<void>;
 	install: (item: AbilityItem) => void;
 	/** 安装 bundle 时只处理用户勾选的成员；必选成员由执行层补齐。 */
-	installBundleMembers: (
-		bundle: BundleAbility,
-		members: AbilityItem[],
-		options?: { keepPartial?: boolean },
-	) => void;
+	installBundleMembers: (bundle: BundleAbility, members: AbilityItem[], options?: { keepPartial?: boolean }) => void;
 	installFailureIdsByBundle: ReadonlyMap<string, string[]>;
 	retryBundleInstall: (bundle: BundleAbility) => void;
 	uninstall: (item: AbilityItem) => void;

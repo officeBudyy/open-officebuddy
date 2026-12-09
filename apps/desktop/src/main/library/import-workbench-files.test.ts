@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,9 +28,9 @@ describe("importWorkbenchFiles", () => {
 	it("把 HTML 和三张关联 CSV 一起加入资料目录", async () => {
 		const { destination, htmlPath } = await fixture();
 		expect(await importWorkbenchFiles(htmlPath, destination)).toBe(join(destination, "工作台.html"));
-		expect((await readdir(destination)).sort()).toEqual([
-			"工作台-日志.csv", "工作台-日程.csv", "工作台-时效.csv", "工作台.html",
-		].sort());
+		expect((await readdir(destination)).sort()).toEqual(
+			["工作台-日志.csv", "工作台-日程.csv", "工作台-时效.csv", "工作台.html"].sort(),
+		);
 		expect(await readFile(join(destination, "工作台-日志.csv"), "utf8")).toContain("示例");
 	});
 

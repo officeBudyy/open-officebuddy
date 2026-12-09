@@ -30,7 +30,9 @@ export async function loadLibraryState(): Promise<LibraryStateDto> {
 				typeof parsed.myMaterialsRootId === "string" && parsed.myMaterialsRootId.length > 0
 					? parsed.myMaterialsRootId
 					: undefined,
-			recentPaths: Array.isArray(parsed.recentPaths) ? parsed.recentPaths.filter(isString).filter((path) => !isLibraryBackupPath(path)) : [],
+			recentPaths: Array.isArray(parsed.recentPaths)
+				? parsed.recentPaths.filter(isString).filter((path) => !isLibraryBackupPath(path))
+				: [],
 			favoritePaths: Array.isArray(parsed.favoritePaths) ? parsed.favoritePaths.filter(isString) : [],
 		};
 	} catch {

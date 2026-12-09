@@ -111,10 +111,11 @@ export function createSSEClient(): SSEClient {
 			if (controller.signal.aborted || id !== connectionId) return;
 			console.warn("[SSE] connection failed:", error);
 		} finally {
-			if (controller.signal.aborted || id !== connectionId) return;
-			abortController = null;
-			setState("disconnected");
-			if (retryable) scheduleRetry();
+			if (!controller.signal.aborted && id === connectionId) {
+				abortController = null;
+				setState("disconnected");
+				if (retryable) scheduleRetry();
+			}
 		}
 	}
 

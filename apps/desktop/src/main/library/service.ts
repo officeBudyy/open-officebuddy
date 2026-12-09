@@ -27,7 +27,15 @@ import { isConversationCwd } from "../conversations/session-paths.js";
 import { listRuntimeSessionProjects } from "../conversations/session-query-service.js";
 import { allowProjectRoot } from "../filesystem/filesystem-service.js";
 import { migrateLegacyCsvBackups, readCsvFile, writeCsvFile } from "./csv.js";
-import { classifyFile, IGNORED_DIR_NAMES, isBackupOnlyWorkbenchDirectory, isTextLike, isVisibleLibraryFile, linkTablesForHtml, tableDisplayName } from "./file-types.js";
+import {
+	classifyFile,
+	IGNORED_DIR_NAMES,
+	isBackupOnlyWorkbenchDirectory,
+	isTextLike,
+	isVisibleLibraryFile,
+	linkTablesForHtml,
+	tableDisplayName,
+} from "./file-types.js";
 import { importWorkbenchFiles } from "./import-workbench-files.js";
 import { ensureLibraryDir, loadLibraryState, saveLibraryState, withFavorite, withRecent } from "./state.js";
 
@@ -296,11 +304,23 @@ export class LibraryService {
 		if (!isWithin(root.path, dir)) throw new Error("路径超出资料目录");
 		await migrateLegacyCsvBackups(dir).catch(() => undefined);
 		const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
-		const htmlBases = new Set(entries.filter((entry) => entry.isFile() && classifyFile(entry.name) === "html").map((entry) => basename(entry.name, extname(entry.name))));
-		const backupOnlyDirs = new Set((await Promise.all(entries.filter((entry) => entry.isDirectory() && htmlBases.has(entry.name)).map(async (entry) => {
-			const children = await readdir(join(dir, entry.name)).catch(() => []);
-			return isBackupOnlyWorkbenchDirectory(entry.name, children, htmlBases) ? entry.name : null;
-		}))).filter((name): name is string => name !== null));
+		const htmlBases = new Set(
+			entries
+				.filter((entry) => entry.isFile() && classifyFile(entry.name) === "html")
+				.map((entry) => basename(entry.name, extname(entry.name))),
+		);
+		const backupOnlyDirs = new Set(
+			(
+				await Promise.all(
+					entries
+						.filter((entry) => entry.isDirectory() && htmlBases.has(entry.name))
+						.map(async (entry) => {
+							const children = await readdir(join(dir, entry.name)).catch(() => []);
+							return isBackupOnlyWorkbenchDirectory(entry.name, children, htmlBases) ? entry.name : null;
+						}),
+				)
+			).filter((name): name is string => name !== null),
+		);
 		const visible = entries.filter(
 			(entry) =>
 				(entry.isDirectory() && !IGNORED_DIR_NAMES.has(entry.name) && !backupOnlyDirs.has(entry.name)) ||

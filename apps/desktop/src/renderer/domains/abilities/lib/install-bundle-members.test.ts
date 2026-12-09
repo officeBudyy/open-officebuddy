@@ -39,7 +39,11 @@ describe("installSelectedBundleMembers", () => {
 		const result = await installSelectedBundleMembers([first, third, first], installOne);
 
 		expect(installOne.mock.calls.map(([item]) => item.id)).toEqual(["skill:first", "skill:third"]);
-		expect(result).toMatchObject({ installedCount: 2, status: "completed", completedIds: ["skill:first", "skill:third"] });
+		expect(result).toMatchObject({
+			installedCount: 2,
+			status: "completed",
+			completedIds: ["skill:first", "skill:third"],
+		});
 	});
 
 	it("skips members that are already current or read-only", async () => {

@@ -17,7 +17,12 @@ export function kindFromPath(path: string): LibraryFileKind | undefined {
 	if (["xls", "xlsx"].includes(extension ?? "")) return "excel";
 	if (["png", "jpg", "jpeg", "gif", "webp", "svg", "ico"].includes(extension ?? "")) return "image";
 	if (["mp3", "wav", "mp4", "mov", "webm"].includes(extension ?? "")) return "media";
-	if (["py", "js", "jsx", "ts", "tsx", "java", "go", "rs", "c", "cpp", "h", "css", "scss", "vue", "svelte"].includes(extension ?? "")) return "code";
+	if (
+		["py", "js", "jsx", "ts", "tsx", "java", "go", "rs", "c", "cpp", "h", "css", "scss", "vue", "svelte"].includes(
+			extension ?? "",
+		)
+	)
+		return "code";
 	return "other";
 }
 

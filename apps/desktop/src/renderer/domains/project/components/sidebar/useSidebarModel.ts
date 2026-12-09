@@ -283,9 +283,9 @@ export function useSidebarModel({
 					item,
 					t(item.labelKey),
 					currentPath,
-						"badgeKey" in item && item.badgeKey === "sidebar.nav.betaBadge"
-							? { kind: "text", text: t("sidebar.nav.betaBadge") }
-							: undefined,
+					"badgeKey" in item && item.badgeKey === "sidebar.nav.betaBadge"
+						? { kind: "text", text: t("sidebar.nav.betaBadge") }
+						: undefined,
 				),
 			),
 			// sidebar:false 的视图不占导航位，只在「设置 → 更多选项」里出现。

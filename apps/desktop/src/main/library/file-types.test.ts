@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { classifyFile, IGNORED_DIR_NAMES, isBackupOnlyWorkbenchDirectory, isLibraryBackupPath, isVisibleLibraryFile, linkTablesForHtml, parseWorkbenchBinding } from "./file-types.js";
+import {
+	classifyFile,
+	IGNORED_DIR_NAMES,
+	isBackupOnlyWorkbenchDirectory,
+	isLibraryBackupPath,
+	isVisibleLibraryFile,
+	linkTablesForHtml,
+	parseWorkbenchBinding,
+} from "./file-types.js";
 
 describe("文件类型识别", () => {
 	it("隐藏备份目录与旧版同级 CSV 备份", () => {
@@ -9,7 +17,9 @@ describe("文件类型识别", () => {
 		expect(isLibraryBackupPath("/资料/打工人工作台/.back/a.csv.123.bak")).toBe(true);
 		expect(isLibraryBackupPath("/资料/打工人工作台-日程.csv.bak")).toBe(true);
 		expect(isBackupOnlyWorkbenchDirectory("打工人工作台", [".back"], new Set(["打工人工作台"]))).toBe(true);
-		expect(isBackupOnlyWorkbenchDirectory("打工人工作台", [".back", "说明.md"], new Set(["打工人工作台"]))).toBe(false);
+		expect(isBackupOnlyWorkbenchDirectory("打工人工作台", [".back", "说明.md"], new Set(["打工人工作台"]))).toBe(
+			false,
+		);
 	});
 	it("覆盖工作台常见格式", () => {
 		expect(classifyFile("工作台.HTML")).toBe("html");
