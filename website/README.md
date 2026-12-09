@@ -17,7 +17,7 @@
 | `/models` | `frames/models.tsx` |
 | `/ecosystem` | `frames/ecosystem.tsx` |
 | `/pricing` | `frames/pricing.tsx` |
-| `/download` | `frames/download.tsx`（已接入 UA 检测与占位下载链接） |
+| `/download` | `frames/download.tsx`（已接入 UA 检测与正式下载链接） |
 
 ## 常用命令
 
@@ -28,11 +28,20 @@ bun run build      # 类型检查 + 构建到 dist/
 bun run preview    # 预览构建产物 http://localhost:4173
 ```
 
-## 待办（上线前）
+## 下载路由
 
-1. **下载链接**：`src/lib/download.ts` 里的 `BASE` 目前是
-   `https://dl.example.com/officebuddy/` 占位，替换为真实分发地址
-   （GitHub Releases 或 dl 子域 + CDN），并同步 `VERSION`。
-2. **SPA 深链回退**：部署到静态托管时配置所有路径回退到 `index.html`
-   （Cloudflare Pages 默认支持；Nginx 需加 `try_files`）。
-3. **SEO**：如需预渲染成静态 HTML，可加 `vite-plugin-prerender` 或迁移 Astro。
+官网的桌面与手机安装包链接分别使用 `https://dl.officebuddy.work/app/v<version>/` 和
+`https://dl.officebuddy.work/client-mobile/`。桌面版的 R2 更新清单使用
+`https://dl.officebuddy.work/desktop/stable/` 或对应的 `test` 通道。
+
+新版本的公开地址由 `upload-release-to-r2.yml` 逐文件验证；发布前也应确认
+`/desktop/stable/latest-mac.yml`、`/desktop/stable/latest.yml` 和
+`/desktop/stable/latest-linux.yml` 返回更新清单，而非官网 HTML。
+正式发布使用 GitHub Environment / repository 中的 `ASTRAVIA_UPDATE_URL`、
+`ASTRAVIA_UPDATE_URL_STABLE` 和 `ASTRAVIA_UPDATE_URL_TEST` 时，也要把仍指向旧域名的值
+更新为 `https://dl.officebuddy.work/desktop/stable` 或对应的 `test` 路径；这些显式配置
+优先于 workflow 中的默认地址。
+
+已安装的旧版本会继续读取安装包内的更新源配置。迁移期间必须保留旧域名
+`https://dl.officebuddy.site/desktop/stable` 的更新清单与安装包可访问，才能让这些
+客户端自动升级到使用新域名的版本。

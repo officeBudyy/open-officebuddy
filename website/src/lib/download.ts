@@ -1,10 +1,10 @@
 // 下载分发配置。
-// 链接结构：https://dl.officebuddy.site/app/v<version>/<artifact>，
+// 链接结构：https://dl.officebuddy.work/app/v<version>/<artifact>，
 // 与 upload-release-to-r2.yml 的 R2 prefix（app/v{version}）一致。
 // VERSION 由 vite.config.ts 构建时从 apps/desktop/package.json 注入（VITE_DESKTOP_VERSION），
 // 保证官网下载版本与桌面端发布版本同源。
 export const VERSION = import.meta.env.VITE_DESKTOP_VERSION ?? "0.0.0";
-const BASE = `https://dl.officebuddy.site/app/v${VERSION}`;
+const BASE = `https://dl.officebuddy.work/app/v${VERSION}`;
 
 export interface DownloadItem {
 	readonly id: string;
@@ -60,7 +60,7 @@ export const PLATFORMS: readonly PlatformDownloads[] = [
 
 // 手机端直链：R2 client-mobile/ 前缀下的固定文件名（不带版本号），
 // 与 client-mobile-release.yml 的 publish-r2 步骤约定一致，发新版本不用改页面。
-const MOBILE_BASE = "https://dl.officebuddy.site/client-mobile";
+const MOBILE_BASE = "https://dl.officebuddy.work/client-mobile";
 
 export interface MobileDownload {
 	readonly id: "ios" | "android";

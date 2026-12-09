@@ -61,12 +61,18 @@ jobs:
           bun install --frozen-lockfile
           bun run build
 
-      - name: Verify download domain resolves
+      - name: Verify desktop download route
         shell: bash
         run: |
-          # 官网下载链接指向 dl.officebuddy.site；DNS 未解析时停止部署，保留线上旧页面，
-          # 避免一次普通 main push 直接把所有下载按钮切成不可访问的地址。
-          getent ahosts dl.officebuddy.site > /dev/null
+          # 在当前版本安装包可用前，不能把官网按钮切到该地址。
+          getent ahosts dl.officebuddy.work > /dev/null
+          VERSION="$(node -p "require('./apps/desktop/package.json').version")"
+          URL="https://dl.officebuddy.work/app/v${VERSION}/officeBuddy-${VERSION}-arm64.dmg"
+          HEADERS="$(curl --fail --silent --show-error --location --head --max-time 30 "${URL}")"
+          if printf '%s\n' "${HEADERS}" | grep -Eiq '^content-type:[[:space:]]*text/html'; then
+            echo "::error::Download route returned website HTML: ${URL}"
+            exit 1
+          fi
 
       - name: Set up SSH key
         shell: bash

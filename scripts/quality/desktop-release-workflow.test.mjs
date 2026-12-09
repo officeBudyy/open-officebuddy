@@ -215,7 +215,7 @@ describe("Desktop release workflow contracts", () => {
 		expect(inputs.update_url).toBeUndefined();
 		const resolveConfig = jobs.prepare.steps.find((step) => step.name === "Resolve release configuration");
 		expect(resolveConfig.env.INPUT_UPDATE_URL).toContain("ASTRAVIA_UPDATE_URL_STABLE");
-		expect(resolveConfig.env.INPUT_UPDATE_URL).toContain("https://dl.officebuddy.site/desktop/stable");
+		expect(resolveConfig.env.INPUT_UPDATE_URL).toContain("https://dl.officebuddy.work/desktop/stable");
 		expect(resolveConfig.env.VAR_R2_PREFIX_STABLE).toContain("ASTRAVIA_R2_PREFIX_STABLE");
 		expect(resolveConfig.env.VAR_UPDATE_URL_STABLE).toContain("ASTRAVIA_UPDATE_URL_STABLE");
 		expect(jobs.prepare.environment).toContain("desktop-test");
@@ -242,16 +242,17 @@ describe("Desktop release workflow contracts", () => {
 		expect(r2Workflow.on.release).toBeUndefined();
 		expect(websiteWorkflow.on.release).toBeUndefined();
 		const websiteSteps = websiteWorkflow.jobs.deploy.steps;
-		const domainCheck = websiteSteps.findIndex((step) => step.name === "Verify download domain resolves");
+		const domainCheck = websiteSteps.findIndex((step) => step.name === "Verify desktop download route");
 		const websiteDeploy = websiteSteps.findIndex((step) => step.name === "Deploy to Aliyun server");
 		expect(domainCheck).toBeGreaterThanOrEqual(0);
 		expect(domainCheck).toBeLessThan(websiteDeploy);
-		expect(websiteSteps[domainCheck].run).toContain("getent ahosts dl.officebuddy.site");
+		expect(websiteSteps[domainCheck].run).toContain("getent ahosts dl.officebuddy.work");
+		expect(websiteSteps[domainCheck].run).toContain("text/html");
 		expect(websiteWorkflow.on.push.branches).toEqual(["wayne"]);
 		expect(r2Workflow.on.workflow_call.inputs.prune_previous_versions.default).toBe(false);
 		expect(r2Workflow.on.workflow_call.inputs.upload_assets.default).toBe(true);
 		expect(r2Workflow.on.workflow_call.inputs.retention_group.default).toBe("");
-		expect(r2Workflow.on.workflow_call.inputs.public_base_url.default).toBe("https://dl.officebuddy.site");
+		expect(r2Workflow.on.workflow_call.inputs.public_base_url.default).toBe("https://dl.officebuddy.work");
 		expect(r2Workflow.concurrency.group).toContain("inputs.retention_group");
 		expect(r2Workflow.concurrency["cancel-in-progress"]).toBe(false);
 
@@ -271,6 +272,7 @@ describe("Desktop release workflow contracts", () => {
 		expect(r2Steps[verify].run).toContain("rclone check");
 		expect(r2Steps[verify].if).toBe("inputs.upload_assets != false");
 		expect(r2Steps[verifyPublic].run).toContain("curl --fail");
+		expect(r2Steps[verifyPublic].run).toContain("text/html");
 		expect(r2Steps[verifyPublic].env.PUBLIC_BASE_URL).toBe("$" + "{{ inputs.public_base_url }}");
 		expect(r2Steps[prune].if).toBe("inputs.prune_previous_versions == true");
 		expect(r2Steps[prune].run).toContain("r2-version-retention.mjs");

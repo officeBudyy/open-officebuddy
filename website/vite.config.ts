@@ -8,7 +8,7 @@ import tailwindcss from "@tailwindcss/vite";
 // 构建产物输出到 dist/，可直接部署到任意静态托管。
 
 // 版本号与桌面端发布版本保持唯一事实源（apps/desktop/package.json），
-// 官网下载链接会拼接到 https://dl.officebuddy.site/app/v<version>/。
+// 官网下载链接会拼接到 https://dl.officebuddy.work/app/v<version>/。
 const desktopPackageJson = JSON.parse(
 	readFileSync(join(dirname(new URL(import.meta.url).pathname), "..", "apps", "desktop", "package.json"), "utf8"),
 ) as { version?: string };
