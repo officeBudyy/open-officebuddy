@@ -26,4 +26,12 @@ describe("installed package root resolution", () => {
 
 		expect(resolveInstalledPackageRoot("@native/binary-only", fixtureRoot)).toBe(realpathSync(packageRoot));
 	});
+
+	it("resolves a userland package that shares a Node built-in name", () => {
+		const packageRoot = join(fixtureRoot, "node_modules", "buffer");
+		mkdirSync(packageRoot, { recursive: true });
+		writeFileSync(join(packageRoot, "package.json"), JSON.stringify({ name: "buffer", version: "6.0.3" }));
+
+		expect(resolveInstalledPackageRoot("buffer", fixtureRoot)).toBe(realpathSync(packageRoot));
+	});
 });
