@@ -290,7 +290,8 @@ function isNonEmptyString(value: unknown): value is string {
 
 const KNOWLEDGE_MODE_INSTRUCTION =
 	"用户已开启「知识检索」：本轮请优先查询本地知识库来回答。" +
-	"先用 kb_list_available_tags 看有哪些标签，再用 kb_filter_by_tags 按相关标签筛页（all/any/none 交并补），" +
+	"先用 kb_search 按问题语义/关键词检索内容块，回答时保留它返回的引用、版本和来源路径；" +
+	"需要列举或按标签筛页时，再用 kb_list_available_tags 看有哪些标签，再用 kb_filter_by_tags 按相关标签筛页（all/any/none 交并补），" +
 	"或读 indexes/ 下的导航地图定位，再用 read 打开命中的 wiki 页（用工具返回的绝对路径）、" +
 	"顺正文里的 [[page-id]] 链接深入；必要时用 grep 全文检索。" +
 	"标签只是捷径：若 kb_filter_by_tags 没命中、或命中的页其实答不上问题，不要就此打住——" +

@@ -1,0 +1,37 @@
+{
+	"name": "@astravia/runtime-knowledge-index",
+	"version": "0.0.1",
+	"description": "Local SQLite FTS5 + sqlite-vec index for the officeBuddy knowledge base",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"files": ["dist"],
+	"scripts": {
+		"clean": "rm -rf dist",
+		"build": "tsgo -p tsconfig.build.json",
+		"test": "bun ../../scripts/quality/run-vitest.mjs --run"
+	},
+	"dependencies": {
+		"better-sqlite3": "^12.4.1"
+	},
+	"peerDependencies": {
+		"sqlite-vec": "^0.1.9"
+	},
+	"peerDependenciesMeta": {
+		"sqlite-vec": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@types/better-sqlite3": "^7.6.13",
+		"@types/node": "^22.10.5",
+		"sqlite-vec": "^0.1.9",
+		"typescript": "^5.9.2"
+	}
+}

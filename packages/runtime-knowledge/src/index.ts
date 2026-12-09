@@ -1,3 +1,21 @@
+export type {
+	DuplicateCandidate,
+	DuplicateResolution,
+	EmbeddingProvider,
+	IndexCleanupResult,
+	IndexStats,
+	IndexSyncResult,
+	KnowledgeSearchHit,
+	KnowledgeSearchInput,
+	PolicyMetadata,
+	RetryableIndexFailure,
+	VectorBackfillOptions,
+	VectorBackfillResult,
+	VersionDiff,
+	VersionRelation,
+	VersionStatus,
+} from "@astravia/runtime-knowledge-index";
+export { createHttpEmbeddingProvider } from "@astravia/runtime-knowledge-index";
 export { rebuildManifest, rebuildTagsIndex, type WikiPageRef } from "./domain/derived-indexes.js";
 export {
 	type ParsedWikiPage,
@@ -8,6 +26,7 @@ export {
 } from "./domain/frontmatter.js";
 export { buildIndexMap } from "./domain/index-map.js";
 export { resolveUpsert, type UpsertDecision, type UpsertInput, type UpsertLookup } from "./domain/page-upsert.js";
+export { POLICY_METADATA_FILE, policyMetadataPath, readPolicyMetadata } from "./domain/policy-metadata.js";
 export {
 	type AttemptedFile,
 	applyQuarantine,
@@ -46,6 +65,29 @@ export {
 export { buildProcessingPrompt } from "./processing/processing-prompt.js";
 export { type FilteredPage, listAvailableTags, queryByTags, type TagCount } from "./query/knowledge-query.js";
 export {
+	backfillKnowledgeVectors,
+	buildKnowledgeAnswerContext,
+	cleanOrphanedKnowledgeIndexes,
+	compareKnowledgeVersions,
+	confirmKnowledgeVersion,
+	getKnowledgeIndexStatsFor,
+	type KnowledgeQueryResult,
+	listKnowledgeDuplicateCandidates,
+	listKnowledgeIndexBackups,
+	listKnowledgeIndexFailuresFor,
+	listKnowledgeVersionRelations,
+	listKnowledgeVersions,
+	queryKnowledge,
+	rebuildKnowledgeIndexes,
+	recoverKnowledgeIndexJobs,
+	reindexKnowledgeDocument,
+	resolveKnowledgeDuplicate,
+	restoreKnowledgeIndex,
+	restoreKnowledgeVersion,
+	retryFailedKnowledgeIndexes,
+	syncKnowledgeIndexes,
+} from "./query/knowledge-search.js";
+export {
 	deleteWikiPage,
 	ensureKnowledgeDirs,
 	failuresPath,
@@ -53,6 +95,7 @@ export {
 	hashContent,
 	indexesDir,
 	indexMapPath,
+	isKnowledgeInternalArtifact,
 	manifestPath,
 	processingRecordsCwd,
 	pruneEmptyWikiDirs,

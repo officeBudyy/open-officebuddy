@@ -10,6 +10,7 @@ import { showToast } from "@shared/store/toast-atoms";
 import { useAtomValue } from "jotai";
 import { useCallback, useMemo, useState } from "react";
 import type { McpSettingsModel } from "../../settings/components/useMcpSettingsModel";
+import { planBundleInstall } from "../lib/bundle-plan";
 import { type InstallOutcome, installSelectedBundleMembers } from "../lib/install-bundle-members";
 import type {
 	AbilityItem,
@@ -59,7 +60,10 @@ export interface AbilityActions {
 	operationProgressById: ReadonlyMap<string, AbilityOperationProgress>;
 	error: string | null;
 	install: (item: AbilityItem) => void;
-	installBundleMembers: (bundle: BundleAbility, members: AbilityItem[]) => void;
+	installBundleMembers: (bundle: BundleAbility, members: AbilityItem[], options?: { keepPartial?: boolean }) => void;
+	/** 上次安装失败的成员 id，按 bundle id 记录；用于弹窗显示与「继续安装」。 */
+	installFailureIdsByBundle: ReadonlyMap<string, string[]>;
+	retryBundleInstall: (bundle: BundleAbility) => void;
 	uninstall: (item: AbilityItem) => void;
 	toggle: (item: AbilityItem) => void;
 	setPluginPermission: (item: PluginAbility, permission: PluginPermission, granted: boolean) => void;
@@ -107,6 +111,9 @@ export function useAbilityActions({
 	const [permissionPromptSlug, setPermissionPromptSlug] = useState<string | null>(null);
 	const [pendingPluginSetup, setPendingPluginSetup] = useState<PluginAbility | null>(null);
 	const [setupPromptId, setSetupPromptId] = useState<string | null>(null);
+	const [installFailureIdsByBundle, setInstallFailureIdsByBundle] = useState<ReadonlyMap<string, string[]>>(
+		() => new Map<string, string[]>(),
+	);
 
 	const reloadPluginAndConfirm = useCallback(async (item: PluginAbility): Promise<void> => {
 		try {
@@ -371,18 +378,86 @@ export function useAbilityActions({
 		[mcp],
 	);
 
-	const installBundleMembers = useCallback(
-		(bundle: BundleAbility, members: AbilityItem[]) => {
-			if (members.length === 0) return;
+	const executeBundleInstall = useCallback(
+		(bundle: BundleAbility, members: AbilityItem[], keepPartial: boolean) => {
+			const plan = planBundleInstall(bundle, bundle.memberItems, new Set(members.map((member) => member.id)));
+			const requested = new Set(members.map((member) => member.id));
+			// 必选成员不可取消：即使 UI 漏传，也在执行层补齐。
+			const ordered = [
+				...plan.members.filter((member) => requested.has(member.id) || plan.requiredIds.includes(member.id)),
+				...members.filter(
+					(member) =>
+						!plan.members.some((planned) => planned.id === member.id) &&
+						!member.readonly &&
+						(!member.installed || member.needsUpdate),
+				),
+			];
+			const seen = new Set<string>();
+			const targets = ordered.filter((member) => {
+				if (seen.has(member.id)) return false;
+				seen.add(member.id);
+				return true;
+			});
+			if (targets.length === 0) return;
 			run(
 				bundle.id,
-				members.some((member) => member.installed) ? "updating" : "installing",
+				targets.some((member) => member.installed) ? "updating" : "installing",
 				async (setOperation) => {
-					await installSelectedBundleMembers(members, (member) => installOne(member, setOperation));
+					const result = await installSelectedBundleMembers(
+						targets,
+						(member) => installOne(member, setOperation),
+						{
+							onRollback: (member) => uninstallOne(member),
+							keepPartial,
+						},
+					);
+					setInstallFailureIdsByBundle((previous) => {
+						const next = new Map(previous);
+						if (result.failed.length > 0)
+							next.set(
+								bundle.id,
+								result.failed.map((failure) => failure.item.id),
+							);
+						else next.delete(bundle.id);
+						return next;
+					});
+					if (result.failed.length > 0) {
+						const first = result.failed[0];
+						setError(
+							`${first?.item.title ?? bundle.title}: ${errorMessage(first?.error ?? new Error("install failed"))}`,
+						);
+					}
+					const setupMcp = result.setupItems.find((item) => item.type === "mcp");
+					if (setupMcp) setSetupPromptId(setupMcp.id);
+					else if (result.setupItems.length > 1) {
+						showToast({
+							variant: "info",
+							message: `${result.setupItems.length} members require post-install setup`,
+						});
+					}
 				},
 			);
 		},
-		[installOne, run],
+		[installOne, run, uninstallOne],
+	);
+
+	const installBundleMembers = useCallback(
+		(bundle: BundleAbility, members: AbilityItem[], options?: { keepPartial?: boolean }) => {
+			executeBundleInstall(bundle, members, options?.keepPartial ?? false);
+		},
+		[executeBundleInstall],
+	);
+
+	const retryBundleInstall = useCallback(
+		(bundle: BundleAbility) => {
+			const remaining = bundle.memberItems.filter(
+				(member) => !member.readonly && (!member.installed || member.needsUpdate),
+			);
+			const failures = installFailureIdsByBundle.get(bundle.id) ?? [];
+			const targets = remaining.filter((member) => failures.length === 0 || failures.includes(member.id));
+			executeBundleInstall(bundle, targets.length > 0 ? targets : remaining, true);
+		},
+		[executeBundleInstall, installFailureIdsByBundle],
 	);
 
 	const install = useCallback(
@@ -558,6 +633,8 @@ export function useAbilityActions({
 		error,
 		install,
 		installBundleMembers,
+		installFailureIdsByBundle,
+		retryBundleInstall,
 		uninstall,
 		toggle,
 		setPluginPermission,

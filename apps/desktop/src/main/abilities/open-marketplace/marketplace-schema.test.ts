@@ -362,3 +362,100 @@ describe("parseMarketplaceManifest", () => {
 		expect(() => parseMarketplaceManifest(unknownCanvas)).toThrow();
 	});
 });
+
+describe("bundle v2 dependency protocol", () => {
+	function v2Manifest() {
+		const skill = {
+			type: "skill",
+			slug: "kb-skill",
+			name: "KB Skill",
+			version: "1.0.0",
+			source: { path: "abilities/skills/kb" },
+		};
+		const mcp = {
+			type: "mcp",
+			slug: "kb-connector",
+			name: "KB Connector",
+			version: "1.0.0",
+			source: { path: "abilities/connectors/kb" },
+		};
+		const bundle = {
+			type: "bundle",
+			slug: "kb",
+			name: "KB",
+			version: "1.0.0",
+			configVersion: 2,
+			config: {
+				installPolicy: "all",
+				members: [
+					{
+						...skill,
+						role: "instructions",
+						required: true,
+						requires: [{ type: "mcp", slug: "kb-connector" }],
+						setupGroup: "kb",
+					},
+					{ ...mcp, role: "connector", required: true, setupGroup: "kb" },
+				],
+			},
+		};
+		return { ...validManifest(), schemaVersion: 2, abilities: [skill, mcp, bundle] };
+	}
+
+	it("accepts roles, requirements and setup groups on configVersion 2", () => {
+		const parsed = parseMarketplaceManifest(v2Manifest());
+		const bundle = parsed.abilities.find((ability) => ability.type === "bundle");
+		if (!bundle || bundle.type !== "bundle") throw new Error("Bundle missing");
+		expect(bundle.config.installPolicy).toBe("all");
+		expect(bundle.config.members[0]).toMatchObject({
+			required: true,
+			role: "instructions",
+			requires: [{ type: "mcp", slug: "kb-connector" }],
+			setupGroup: "kb",
+		});
+	});
+
+	it("rejects v2 fields on a configVersion 1 bundle", () => {
+		const manifest = v2Manifest();
+		const bundle = manifest.abilities[2] as Record<string, any>;
+		bundle.configVersion = 1;
+		expect(() => parseMarketplaceManifest(manifest)).toThrow("require configVersion >= 2");
+	});
+
+	it("rejects missing, self-referencing and cyclic dependencies", () => {
+		const missing = v2Manifest();
+		const members = (missing.abilities[2] as any).config.members;
+		members[0].requires = [{ type: "mcp", slug: "not-listed" }];
+		expect(() => parseMarketplaceManifest(missing)).toThrow("Bundle dependency not found");
+
+		const self = v2Manifest();
+		(self.abilities[2] as any).config.members[0].requires = [{ type: "skill", slug: "kb-skill" }];
+		expect(() => parseMarketplaceManifest(self)).toThrow("Bundle dependency cycle");
+
+		const cycle = v2Manifest();
+		const cycleMembers = (cycle.abilities[2] as any).config.members;
+		cycleMembers[1].requires = [{ type: "skill", slug: "kb-skill" }];
+		expect(() => parseMarketplaceManifest(cycle)).toThrow("Bundle dependency cycle");
+	});
+
+	it("rejects ambiguous slugs, nested bundles and conflicting member sources", () => {
+		const ambiguous = v2Manifest();
+		(ambiguous.abilities[2] as any).config.members[1].slug = "kb-skill";
+		expect(() => parseMarketplaceManifest(ambiguous)).toThrow("Ambiguous bundle member slug");
+
+		const nested = v2Manifest();
+		(nested.abilities as unknown[]).push({
+			type: "bundle",
+			slug: "nested",
+			name: "Nested",
+			version: "1.0.0",
+			config: { members: [{ type: "skill", slug: "kb-skill" }] },
+		});
+		(nested.abilities[2] as any).config.members[0].requires = [{ type: "bundle", slug: "nested" }];
+		expect(() => parseMarketplaceManifest(nested)).toThrow("Bundle cannot depend on a bundle");
+
+		const conflict = v2Manifest();
+		(conflict.abilities[2] as any).config.members[1].source = { path: "abilities/connectors/other" };
+		expect(() => parseMarketplaceManifest(conflict)).toThrow("Conflicting bundle member source");
+	});
+});

@@ -20,7 +20,7 @@ import {
 import { usePluginTextResolver } from "../../plugins/runtime/plugin-i18n";
 import { usePlanModeModel } from "../hooks/usePlanModeModel";
 
-const KNOWLEDGE_TOOLS = ["kb_filter_by_tags", "kb_list_available_tags"];
+const KNOWLEDGE_TOOLS = ["kb_search", "kb_filter_by_tags", "kb_list_available_tags"];
 
 export interface InputActionBarItem {
 	active: boolean;

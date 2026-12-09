@@ -35,7 +35,11 @@ describe("Coding Agent Child Composition policy", () => {
 		};
 		const createPluginRuntime = () => undefined;
 		const knowledgeRuntime = {
-			query: { listAvailableTags: vi.fn(), queryByTags: vi.fn() },
+			query: {
+				listAvailableTags: vi.fn(),
+				queryByTags: vi.fn(),
+				search: vi.fn(async () => ({ source: "index" as const, hits: [], context: "" })),
+			},
 			write: { write: vi.fn(), resolveAbsolutePath: vi.fn() },
 		} as CodingAgentRuntimeCompositionOptions["knowledgeRuntime"];
 		const extensionTools: NonNullable<CodingAgentRuntimeCompositionOptions["extensionTools"]> = [];

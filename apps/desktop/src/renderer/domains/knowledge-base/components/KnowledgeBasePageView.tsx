@@ -32,7 +32,7 @@ export function KnowledgeBasePageView({ model }: KnowledgeBasePageViewProps): JS
 						className="flex w-full max-w-[420px] flex-col items-center text-center"
 					>
 						<div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
-							<span className="icon-[solar--library-linear] h-8 w-8" />
+							<span className="icon-[solar--book-linear] h-8 w-8" />
 						</div>
 						<h1 className="mt-5 text-[20px] font-bold tracking-tight text-foreground">
 							{t("kbPageDisabledTitle")}

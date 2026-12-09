@@ -24,6 +24,7 @@ export const CODING_AGENT_MODEL_TOOL_ORDER = Object.freeze({
 	currentTime: 1_500,
 	progress: 1_600,
 	knowledgeWrite: 1_700,
+	knowledgeSearch: 1_750,
 	knowledgeFilter: 1_800,
 	knowledgeTags: 1_900,
 	invokeSkill: 2_000,

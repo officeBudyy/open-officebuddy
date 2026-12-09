@@ -286,18 +286,43 @@
 			"title": "Choose abilities to install",
 			"description": "Choose which members of \"{{name}}\" to install. Members already up to date will not be installed again.",
 			"nothing": "This bundle has no members to install or update.",
-			"confirm": "Install {{count}}"
+			"confirm": "Install {{count}}",
+			"continue": "Continue install",
+			"failed": "Failed to install: {{names}}"
 		},
 		"members": "Contains {{count}} abilities",
 		"inline": "Inline",
 		"missing": "Delisted",
 		"memberInstalled": "Installed",
 		"memberNotInstalled": "Not installed",
+		"required": "Required",
+		"needsSetup": "Setup required",
+		"failed": "Install failed",
+		"dependencyOf": "Required by:",
+		"setupGroup": "Setup group: {{name}}",
+		"role": {
+			"instructions": "Instructions",
+			"connector": "Connector",
+			"runtime": "Runtime",
+			"content": "Content",
+			"companion": "Companion"
+		},
+		"status": {
+			"uninstalled": "Not installed",
+			"partial": "Partially installed",
+			"installed": "Installed",
+			"needs_setup": "Setup required",
+			"ready": "Ready",
+			"degraded": "Degraded"
+		},
 		"uninstall": {
 			"title": "Uninstall bundle",
 			"description": "\"{{name}}\" has no artifact of its own — uninstalling removes the members below. Uncheck any you want to keep.",
 			"nothing": "This bundle has no removable members right now.",
-			"confirm": "Uninstall {{count}}"
+			"confirm": "Uninstall {{count}}",
+			"all": "Uninstall all",
+			"dependents": "After removal, the retained members \"{{names}}\" will stop working. Uninstall them too?",
+			"otherBundles": "Other bundles (\"{{names}}\") will also be affected."
 		}
 	},
 	"permission": {

@@ -2,6 +2,7 @@ import { cn } from "@astravia-org/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ABILITY_TYPE_ICON, ABILITY_TYPE_LABEL_KEY } from "../../lib/ability-presentation";
+import { isRequiredMember } from "../../lib/bundle-plan";
 import type { BundleAbility } from "../../types";
 import { AbilityIcon } from "../AbilityIcon";
 
@@ -20,9 +21,16 @@ export function BundleMembersSection({
 
 	return (
 		<section className="flex flex-col gap-3">
-			<h2 className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground/60">
-				{t("bundle.members", { count: item.members.length })}
-			</h2>
+			<div className="flex items-center justify-between gap-2">
+				<h2 className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground/60">
+					{t("bundle.members", { count: item.members.length })}
+				</h2>
+				{item.bundleStatus ? (
+					<span className="rounded-full bg-accent/60 px-1.5 py-0.5 text-[10px] text-muted-foreground/80">
+						{t(`bundle.status.${item.bundleStatus}`)}
+					</span>
+				) : null}
+			</div>
 			<ul className="flex flex-col gap-1.5">
 				{item.members.map((member) => {
 					const resolved = item.memberItems.find(
@@ -61,6 +69,16 @@ export function BundleMembersSection({
 											<span className={cn("h-3 w-3", ABILITY_TYPE_ICON[member.type])} />
 											{t(ABILITY_TYPE_LABEL_KEY[member.type])}
 										</span>
+										{member.role ? (
+											<span className="rounded-full bg-accent/60 px-1.5 py-0.5 text-[10px] text-muted-foreground/80">
+												{t(`bundle.role.${member.role}`)}
+											</span>
+										) : null}
+										{isRequiredMember(item, member) ? (
+											<span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+												{t("bundle.required")}
+											</span>
+										) : null}
 										{inline ? (
 											<span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
 												{t("bundle.inline")}
@@ -74,6 +92,11 @@ export function BundleMembersSection({
 									</div>
 									<p className="mt-0.5 text-[11px] text-muted-foreground/70">
 										{resolved?.installed ? t("bundle.memberInstalled") : t("bundle.memberNotInstalled")}
+										{resolved?.setupRequired ? ` · ${t("bundle.needsSetup")}` : ""}
+										{member.setupGroup ? ` · ${t("bundle.setupGroup", { name: member.setupGroup })}` : ""}
+										{member.requires?.length
+											? ` · ${t("bundle.dependencyOf")} ${member.requires.map((requirement) => requirement.slug).join(", ")}`
+											: ""}
 									</p>
 								</div>
 								{navigable ? (

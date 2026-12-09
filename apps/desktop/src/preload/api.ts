@@ -1,3 +1,4 @@
+import type { DesktopLibraryApi } from "../shared/library-ipc.js";
 import type { DesktopMarkdownApi } from "../shared/markdown-ipc.js";
 import type { MessageAnnotationsApi } from "../shared/message-annotations.js";
 import type { DesktopAbilitiesApi } from "./api-types/abilities.js";
@@ -127,6 +128,7 @@ export interface DesktopApi {
 	config: DesktopConfigApi;
 	remotePairing: RemotePairingApi;
 	knowledge: DesktopKnowledgeApi;
+	library: DesktopLibraryApi;
 	models: DesktopModelsApi;
 	mcp: DesktopMcpApi;
 	media: DesktopMediaApi;

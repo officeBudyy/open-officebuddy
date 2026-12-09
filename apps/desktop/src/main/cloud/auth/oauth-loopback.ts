@@ -18,14 +18,28 @@
 
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { getAppLanguage, mainT } from "../../i18n/index.js";
 import { getAppLogger } from "../../logger.js";
 
 const log = getAppLogger("auth");
 
 const CALLBACK_PATH = "/oauth/callback";
+const COMPLETE_PATH = "/oauth/complete";
 
-/** dev-only 页面，仅在开发者本机浏览器一闪而过，不进 i18n。 */
-const RESPONSE_HTML = `<!doctype html><meta charset="utf-8"><title>officebuddy</title><body style="font:16px system-ui;padding:48px">Authorized. You can close this window.</body>`;
+function completionPage(): string {
+	const title = mainT("oauthLoopback.title");
+	const description = mainT("oauthLoopback.description");
+	const closeHint = mainT("oauthLoopback.closeHint");
+	return `<!doctype html>
+<html lang="${getAppLanguage()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · officeBuddy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f6f8fc;color:#1b2740;font:16px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(100%,440px);padding:48px 36px;text-align:center;border:1px solid #e5eaf2;border-radius:20px;background:#fff;box-shadow:0 18px 48px rgba(30,54,95,.08)}
+.mark{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 28px;border-radius:20px;background:#e9f7ef;color:#168447;font-size:34px;font-weight:700}
+h1{margin:0 0 12px;font-size:24px;line-height:1.3}p{margin:0;color:#526078;line-height:1.7}.brand{margin-top:36px;color:#8792a6;font-size:13px;font-weight:600;letter-spacing:.04em}
+</style></head><body><main><div class="mark" aria-hidden="true">✓</div><h1>${title}</h1><p>${description}</p><p style="margin-top:8px;font-size:14px">${closeHint}</p><div class="brand">officeBuddy</div></main>
+<script>setTimeout(() => window.close(), 1400)</script></body></html>`;
+}
 
 let callbackUrl: string | null = null;
 let handler: ((url: string) => void) | null = null;
@@ -45,12 +59,24 @@ export function ensureLoopbackCallbackUrl(): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const next = createServer((req, res) => {
 			const requestUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+			if (requestUrl.pathname === COMPLETE_PATH) {
+				res.writeHead(200, {
+					"content-type": "text/html; charset=utf-8",
+					"cache-control": "no-store",
+					"referrer-policy": "no-referrer",
+				}).end(completionPage());
+				return;
+			}
 			if (requestUrl.pathname !== CALLBACK_PATH) {
 				res.writeHead(404).end();
 				return;
 			}
-			res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(RESPONSE_HTML);
 			handler?.(`astravia://oauth/callback${requestUrl.search}`);
+			res.writeHead(303, {
+				location: COMPLETE_PATH,
+				"cache-control": "no-store",
+				"referrer-policy": "no-referrer",
+			}).end();
 		});
 		next.once("error", reject);
 		next.listen(0, "127.0.0.1", () => {

@@ -78,6 +78,11 @@
 		"failedTitle": "无法安装插件",
 		"failedMessage": "{{file}} 不是有效的 officeBuddy 插件包，或与当前版本不兼容。"
 	},
+	"oauthLoopback": {
+		"title": "授权已完成",
+		"description": "正在返回 officeBuddy，请在应用中查看登录状态。",
+		"closeHint": "如果此页面没有自动关闭，可直接关闭此标签页。"
+	},
 	"mcpOAuth": {
 		"authorizationSuccessful": "授权成功",
 		"authorizationFailed": "授权失败",

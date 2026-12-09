@@ -14,6 +14,7 @@ import { createDownloadsApi } from "./apis/downloads.js";
 import { createEnterpriseExpertsApi } from "./apis/enterprise-experts.js";
 import { createI18nApi } from "./apis/i18n.js";
 import { createImApi } from "./apis/im.js";
+import { createLibraryApi } from "./apis/library.js";
 import { createMemoryApi } from "./apis/memory.js";
 import { createMessageAnnotationsApi } from "./apis/message-annotations.js";
 import { createNotificationApi } from "./apis/notification.js";
@@ -79,6 +80,7 @@ const rawApi: Omit<DesktopApi, "hostAccess"> = {
 	remotePairing: createRemotePairingApi(ipcRenderer),
 	...createAppshotApi(ipcRenderer),
 	...createI18nApi(ipcRenderer),
+	library: createLibraryApi(ipcRenderer),
 	...createTelemetryApi(ipcRenderer),
 	...createSystemApi(ipcRenderer, webUtils),
 };

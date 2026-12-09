@@ -64,7 +64,7 @@ async function walkFiles(dir: string): Promise<string[]> {
 		const full = join(dir, entry.name);
 		if (entry.isDirectory()) {
 			files.push(...(await walkFiles(full)));
-		} else if (entry.isFile()) {
+		} else if (entry.isFile() && !isKnowledgeInternalArtifact(entry.name)) {
 			files.push(full);
 		}
 	}
@@ -73,6 +73,11 @@ async function walkFiles(dir: string): Promise<string[]> {
 
 /** 把系统路径分隔符归一为 posix 风格，用于存储相对路径。 */
 const toPosix = (p: string): string => (sep === "/" ? p : p.split(sep).join(posix.sep));
+
+/** OCR 工具生成的旁车 JSON 是内部过程产物，不属于用户知识资料。 */
+export function isKnowledgeInternalArtifact(nameOrPath: string): boolean {
+	return /(?:^|\/)[^/]+\.ocr\.json$/i.test(nameOrPath.replaceAll("\\", "/"));
+}
 
 // ---------- raws 扫描 ----------
 

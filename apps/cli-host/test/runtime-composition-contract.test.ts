@@ -957,6 +957,7 @@ function createKnowledgeRuntime(): CodingAgentKnowledgeRuntime {
 		query: {
 			listAvailableTags: async () => [],
 			queryByTags: async () => [],
+			search: async () => ({ source: "index" as const, hits: [], context: "" }),
 		},
 		write: {
 			write: async () => ({ action: "create", id: "unused", path: "unused.md" }),

@@ -100,10 +100,12 @@ async function listLevel(absDir: string, relBase: string): Promise<KnowledgeNode
 				const rel = relBase ? `${relBase}/${entry.name}` : entry.name;
 				if (entry.isDirectory()) {
 					const childNames = await readdir(full).catch(() => [] as string[]);
-					const childCount = childNames.filter((name) => !name.startsWith(".")).length;
+					const childCount = childNames.filter(
+						(name) => !name.startsWith(".") && !knowledge.isKnowledgeInternalArtifact(name),
+					).length;
 					return { id: rel, name: entry.name, type: "directory", childCount };
 				}
-				if (entry.isFile()) {
+				if (entry.isFile() && !knowledge.isKnowledgeInternalArtifact(entry.name)) {
 					const info = await stat(full).catch(() => null);
 					return { id: rel, name: entry.name, type: "file", size: info?.size, sourcePath: full };
 				}
@@ -184,7 +186,7 @@ async function exists(p: string): Promise<boolean> {
 	);
 }
 
-/** 目标目录已存在同名则追加 (1)/(2)… 共存，返回最终绝对路径。 */
+/** 目标目录已存在同名目录或类型不同时追加 (1)/(2)… 共存。 */
 async function uniqueDest(dir: string, name: string): Promise<string> {
 	const ext = extname(name);
 	const stem = ext ? name.slice(0, -ext.length) : name;
@@ -195,6 +197,22 @@ async function uniqueDest(dir: string, name: string): Promise<string> {
 		i += 1;
 	}
 	return join(dir, candidate);
+}
+
+/**
+ * 导入文件时，同名文件表示用户重新导入了同一份资料，应沿用原路径让
+ * raws diff 把它识别为 changed；同名目录或文件/目录类型冲突仍保留两份。
+ */
+async function importDest(dir: string, name: string, sourceIsDirectory: boolean): Promise<string> {
+	const candidate = join(dir, name);
+	try {
+		const existing = await stat(candidate);
+		if (existing.isFile() && !sourceIsDirectory) return candidate;
+		if (existing.isDirectory() && sourceIsDirectory) return await uniqueDest(dir, name);
+	} catch {
+		// 目标不存在，直接使用原名。
+	}
+	return (await exists(candidate)) ? uniqueDest(dir, name) : candidate;
 }
 
 async function moveInto(src: string, dest: string): Promise<void> {
@@ -221,7 +239,15 @@ export async function addFilesToKnowledgeBase(kbId: string, sourcePaths: string[
 	await privilegedWrite([baseDir], async () => {
 		await mkdir(baseDir, { recursive: true });
 		for (const src of sourcePaths) {
-			const dest = await uniqueDest(baseDir, basename(src));
+			const sourceInfo = await stat(src);
+			const dest = await importDest(baseDir, basename(src), sourceInfo.isDirectory());
+			if (dest === join(baseDir, basename(src)) && sourceInfo.isFile()) {
+				if (src === dest) continue;
+				if (move && src !== dest) await rm(dest, { force: true });
+				if (move) await moveInto(src, dest);
+				else await cp(src, dest, { recursive: true, force: true });
+				continue;
+			}
 			if (move) await moveInto(src, dest);
 			else await cp(src, dest, { recursive: true });
 		}

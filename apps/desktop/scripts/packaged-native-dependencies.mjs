@@ -37,6 +37,17 @@ const DEFINITIONS = [
 	{ name: "@lydell/node-pty-linux-x64", platforms: ["linux"], unpack: true, optional: true },
 	{ name: "@lydell/node-pty-win32-x64", platforms: ["win32"], unpack: true, optional: true },
 	{ name: "@lydell/node-pty-win32-arm64", platforms: ["win32"], unpack: true, optional: true },
+	// 本地知识库索引：better-sqlite3 的 .node 必须随包分发并 unpack。
+	// 注意发布流水线仍需按 Electron ABI 重建该模块；加载失败时索引层自动降级到标签查询，
+	// 不会让应用启动失败。sqlite-vec 的扩展是 SQLite 动态库，不依赖 Node ABI。
+	{ name: "better-sqlite3", platforms: "all", unpack: true },
+	{ name: "sqlite-vec", platforms: "all", unpack: false },
+	{ name: "sqlite-vec-darwin-arm64", platforms: ["darwin"], unpack: true, optional: true },
+	{ name: "sqlite-vec-darwin-x64", platforms: ["darwin"], unpack: true, optional: true },
+	{ name: "sqlite-vec-linux-x64", platforms: ["linux"], unpack: true, optional: true },
+	{ name: "sqlite-vec-linux-arm64", platforms: ["linux"], unpack: true, optional: true },
+	// sqlite-vec 官方平台包用 windows（不是 win32），写错会在 Windows 产物里缺扩展。
+	{ name: "sqlite-vec-windows-x64", platforms: ["win32"], unpack: true, optional: true },
 ];
 
 function matchesPlatform(definition, platformFamilies) {

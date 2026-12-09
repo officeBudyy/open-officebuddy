@@ -41,6 +41,20 @@ function broadcast(channel: string, payload?: unknown): void {
 }
 
 const log = getAppLogger("kb-poller");
+
+/**
+ * 日志脱敏：异常消息可能携带本机绝对路径、换行后的正文片段或 embedding 文本。
+ * 日志只保留错误类型与摘要，长度截断到 240 字符。
+ */
+function safeError(error: unknown): string {
+	const raw = error instanceof Error ? error.message : String(error);
+	const flattened = raw.replace(/\s+/g, " ").trim();
+	const withoutPaths = flattened
+		.replace(/[A-Za-z]:\\[^\s"']+/g, "<win-path>")
+		.replace(/(?:\/Users\/|\/home\/)[^\s"']+/g, "<home-path>")
+		.replace(/(?:\\\\|[A-Za-z]:)?[^\s"']{0,80}\.(?:pdf|docx?|xlsx?|pptx?|md|txt)(?:\b|$)/gi, "<file>");
+	return withoutPaths.length > 240 ? `${withoutPaths.slice(0, 240)}…` : withoutPaths;
+}
 const knowledgeProcessingSessionFactory = createDesktopKnowledgeProcessingSessionFactory({
 	getModelRegistry: getOrCreateSharedModelRuntime,
 });
@@ -51,7 +65,26 @@ function logDamagedPages(result: knowledge.RebuildResult): void {
 	log.warn(
 		`知识库有 ${result.damaged.length} 个 wiki 页 frontmatter 非法/缺失，已被排除出缓存（其源文件会显示未加工）：`,
 	);
-	for (const d of result.damaged) log.warn(`  损坏页 ${d.path} — ${d.message}`);
+	for (const d of result.damaged.slice(0, 20)) {
+		log.warn(`  损坏页（已省略路径与详情）— ${safeError(d.message)}`);
+	}
+	if (result.damaged.length > 20) log.warn(`  另有 ${result.damaged.length - 20} 个损坏页未逐条列出`);
+}
+
+async function syncSearchIndex(root: string): Promise<void> {
+	try {
+		const { getKnowledgeEmbeddingProvider } = await import("./embedding-provider.js");
+		const result = await knowledge.syncKnowledgeIndexes(root, {
+			embeddingProvider: await getKnowledgeEmbeddingProvider(),
+		});
+		log.info(
+			`knowledge index sync: docs=${result.documents} versions=${result.newVersions} ` +
+				`blocks=${result.blocks} moved=${result.moved} deleted=${result.deleted} issues=${result.issues.length}`,
+		);
+	} catch (error) {
+		// SQLite 索引是 wiki 的派生层；索引失败不应阻塞知识库加工和原有标签检索。
+		log.warn(`knowledge index sync degraded: ${safeError(error)}`);
+	}
 }
 
 const roundController = new KnowledgeRoundController({
@@ -59,6 +92,10 @@ const roundController = new KnowledgeRoundController({
 	getKnowledgeRoot,
 	sessionCwd: KB_PROCESSING_CWD,
 	sessionDir: KB_PROCESSING_SESSION_DIR,
+	getEmbeddingProvider: async () => {
+		const { getKnowledgeEmbeddingProvider } = await import("./embedding-provider.js");
+		return getKnowledgeEmbeddingProvider();
+	},
 	effects: {
 		processingChanged: (next) => broadcast(KB_PROCESSING_CHANGED_CHANNEL, next),
 		statusesChanged: () => broadcast(KB_STATUSES_CHANGED_CHANNEL),
@@ -173,10 +210,22 @@ export async function reloadKnowledgePoller(): Promise<void> {
 	if (!roundController.isRunning()) {
 		const root = getKnowledgeRoot();
 		await knowledge.ensureKnowledgeDirs(root);
+		// 崩溃残留的 running 任务不能长期显示处理中。
+		await knowledge
+			.recoverKnowledgeIndexJobs(root)
+			.then((recovered) => {
+				if (recovered.recovered || recovered.failed) {
+					log.info(`knowledge stale jobs recovered: ${recovered.recovered} requeued, ${recovered.failed} failed`);
+				}
+			})
+			.catch((err) => log.warn(`stale job recovery failed: ${safeError(err)}`));
 		await knowledge
 			.rebuildAllCaches(root)
 			.then(logDamagedPages)
-			.catch((err) => log.warn(`self-heal rebuild failed: ${err instanceof Error ? err.message : String(err)}`));
+			.catch((err) => log.warn(`self-heal rebuild failed: ${safeError(err)}`));
+		// 即使没有待加工的 raws，也要初始化/校准 SQLite 索引；否则已有 wiki 只能走降级检索，
+		// 且用户在 indexes/ 下看不到 knowledge.sqlite。
+		await syncSearchIndex(root);
 	}
 	// OCR 并发经环境变量传给 coding-agent 的全局 OCR 闸（惰性初始化，首次 OCR 调用时读取）。
 	// 改 ocrConcurrency 后需重启 app 才生效。手动「马上整理」也读它，故不论是否自动都先设好。
@@ -200,7 +249,7 @@ export async function reloadKnowledgePoller(): Promise<void> {
 		async () => {
 			await runKnowledgeRound(modelKey, agentConcurrency, reasoningLevel);
 		},
-		(err: Error) => log.error(`knowledge round failed: ${err.message}`),
+		(err: Error) => log.error(`knowledge round failed: ${safeError(err)}`),
 	);
 	scheduler.addSimpleIntervalJob(new SimpleIntervalJob({ minutes, runImmediately: false }, task, { id: JOB_ID }));
 	scheduled = true;

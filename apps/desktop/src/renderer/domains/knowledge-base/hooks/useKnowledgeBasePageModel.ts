@@ -116,7 +116,7 @@ export function useKnowledgeBasePageModel() {
 		[confirm, t],
 	);
 
-	const confirmImport = useCallback(
+	const completeImport = useCallback(
 		async ({ targetId, name, sourcePaths }: KnowledgeImportConfirmation) => {
 			setDraft(null);
 			try {
@@ -135,6 +135,44 @@ export function useKnowledgeBasePageModel() {
 			}
 		},
 		[refresh, setActiveId, setDraft, showError],
+	);
+
+	const confirmImport = useCallback(
+		async ({ targetId, name, sourcePaths }: KnowledgeImportConfirmation) => {
+			if (targetId && sourcePaths.length > 0) {
+				try {
+					const existing = await window.astravia.knowledge.listDir(targetId, "");
+					const existingFiles = new Map(
+						existing.filter((node) => node.type === "file").map((node) => [node.name, true]),
+					);
+					const conflicts = [
+						...new Set(
+							sourcePaths
+								.map((sourcePath) => sourcePath.split(/[\\/]/).pop() ?? sourcePath)
+								.filter((name) => existingFiles.has(name)),
+						),
+					];
+					if (conflicts.length > 0) {
+						confirm({
+							title: t("settings:kbImportOverwriteTitle"),
+							message: t("settings:kbImportOverwriteMsg", { files: conflicts.join("、") }),
+							confirmLabel: t("settings:kbImportOverwriteConfirm"),
+							cancelLabel: t("common:actions.cancel"),
+							variant: "danger",
+							onConfirm: () => {
+								void completeImport({ targetId, name, sourcePaths });
+							},
+						});
+						return;
+					}
+				} catch (err) {
+					showError(err);
+					return;
+				}
+			}
+			await completeImport({ targetId, name, sourcePaths });
+		},
+		[completeImport, confirm, showError, t],
 	);
 
 	const renameBase = useCallback(

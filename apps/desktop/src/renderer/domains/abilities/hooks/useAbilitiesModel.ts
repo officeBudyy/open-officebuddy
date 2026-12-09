@@ -213,6 +213,8 @@ export function useAbilitiesModel(options: UseAbilitiesModelOptions = {}): Abili
 		refreshLocalInstallState: data.refreshLocalInstallState,
 		install: actions.install,
 		installBundleMembers: actions.installBundleMembers,
+		installFailureIdsByBundle: actions.installFailureIdsByBundle,
+		retryBundleInstall: actions.retryBundleInstall,
 		uninstall: actions.uninstall,
 		toggle: actions.toggle,
 		setup: (item) => {

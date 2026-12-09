@@ -52,6 +52,31 @@ test("stages the node-pty wrapper everywhere and only matching-OS binary package
 	}
 });
 
+test("stages the exact sqlite-vec platform package per OS/arch", () => {
+	// sqlite-vec 的平台包必须与其 npm optionalDependencies 的名字逐字一致。
+	// 以前写成 sqlite-vec-win32-x64（真实包名是 windows-x64），Windows 产物因此缺扩展。
+	const expected = {
+		darwin: ["sqlite-vec-darwin-arm64", "sqlite-vec-darwin-x64"],
+		win32: ["sqlite-vec-windows-x64"],
+		linux: ["sqlite-vec-linux-x64", "sqlite-vec-linux-arm64"],
+	};
+	for (const [platform, packages] of Object.entries(expected)) {
+		const result = resolvePackagedNativeDependencies(new Set([platform]));
+		assert.ok(result.required.includes("better-sqlite3"), `${platform} 产物缺少 better-sqlite3`);
+		assert.ok(result.asarUnpack.includes("node_modules/better-sqlite3/**/*"));
+		assert.ok(result.required.includes("sqlite-vec"), `${platform} 产物缺少 sqlite-vec`);
+		for (const pkg of packages) {
+			assert.ok(result.optional.includes(pkg), `${platform} 产物缺少 ${pkg}`);
+			assert.ok(result.asarUnpack.includes(`node_modules/${pkg}/**/*`), `${pkg} 未 unpack`);
+		}
+		for (const candidate of result.optional.filter((dep) => dep.startsWith("sqlite-vec-"))) {
+			assert.ok(packages.includes(candidate), `${platform} 产物带上了不匹配平台的 ${candidate}`);
+		}
+	}
+	assert.ok(resolveMainBundleExternals().includes("better-sqlite3"));
+	assert.ok(resolveMainBundleExternals().includes("sqlite-vec"));
+});
+
 test("stages every dependency the main bundle marks external", () => {
 	// staging 漏掉任何一个 external 都是「打包后应用起不来」级别的故障（ws 曾如此），
 	// 所以两个消费者必须来自同一份定义。

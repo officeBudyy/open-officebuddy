@@ -58,6 +58,7 @@ export function loadMarketplaceCatalog(root: string, manifest: MarketplaceManife
 	for (const ability of abilities) {
 		if (!ability.source) continue;
 		const sourceDir = packageDirectory(root, ability.source.path);
+		assertSafeSkillTree(sourceDir);
 		if (ability.type === "mcp") {
 			ability.config = validateOpenMarketplaceMcp(sourceDir, ability);
 		} else if (ability.type === "plugin") {

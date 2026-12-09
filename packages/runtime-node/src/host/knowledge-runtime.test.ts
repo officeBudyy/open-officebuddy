@@ -47,4 +47,29 @@ describe("NodeKnowledgeRuntime", () => {
 			absolutePath: runtime.write.resolveAbsolutePath("guides/runtime.md"),
 		});
 	});
+
+	it("resolves fallback search sources to clickable wiki files", async () => {
+		const root = await mkdtemp(join(tmpdir(), "node-knowledge-runtime-search-"));
+		directories.push(root);
+		const runtime = createNodeKnowledgeRuntime(root);
+		await runtime.write.write(
+			{
+				path: "财务/住宿费报销手册-2025版.md",
+				source: "manual",
+				source_path: "manual/住宿费报销手册-2025版.pdf",
+				source_hash: "lodging-2025",
+				tags: ["制度"],
+				title: "住宿费报销手册-2025版",
+				summary: "",
+				body: "其他城市：400 元/工作日。",
+			},
+			"2026-12-05T00:00:00.000Z",
+		);
+
+		const result = await runtime.query.search({ query: "400", topK: 1 });
+		const expectedPath = join(root, "wiki", "财务/住宿费报销手册-2025版.md");
+		expect(result.source).toBe("tags");
+		expect(result.hits[0]?.absolutePath).toBe(expectedPath);
+		expect(result.context).toContain(`[${expectedPath}](<${expectedPath}>)`);
+	});
 });

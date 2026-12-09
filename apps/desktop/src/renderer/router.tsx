@@ -11,6 +11,7 @@ import {
 	loadBatchTasksPage,
 	loadChatPage,
 	loadKnowledgeBasePage,
+	loadLibraryPage,
 	loadNewSessionPage,
 	loadSettingsPage,
 	loadSkillHubPage,
@@ -50,6 +51,7 @@ const KnowledgeBasePage = lazyRoutePage(loadKnowledgeBasePage);
 const KnowledgeBaseListPage = lazyRoutePage(async () => ({
 	default: (await import("./domains/knowledge-base/components/KnowledgeBaseListPage")).KnowledgeBaseListPage,
 }));
+const LibraryPage = lazyRoutePage(loadLibraryPage);
 const PluginWorkspaceViewRoute = lazyRoutePage(loadPluginWorkspaceViewRoute);
 const ThemePageRoute = lazyRoutePage(async () => ({
 	default: (await import("./shared/theme/pages/ThemePageRoute")).ThemePageRoute,
@@ -217,6 +219,12 @@ const knowledgeListRoute = createRoute({
 	component: KnowledgeBaseListPage,
 });
 
+const libraryRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/library",
+	component: LibraryPage,
+});
+
 const settingsTabRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/settings/$tab",
@@ -302,6 +310,7 @@ const routeTree = rootRoute.addChildren([
 	teamSettingsRedirectRoute,
 	knowledgeRoute,
 	knowledgeListRoute,
+	libraryRoute,
 	abilitiesRoute,
 	skillhubRoute,
 	abilityDetailRedirectRoute,
