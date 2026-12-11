@@ -51,6 +51,14 @@ export type {
 } from "./KnowledgeSourcePickerView";
 export { KnowledgeSourcePickerView } from "./KnowledgeSourcePickerView";
 export type {
+	KnowledgeVersionDiffRowView,
+	KnowledgeVersionHistoryDialogViewLabels,
+	KnowledgeVersionHistoryDialogViewProps,
+	KnowledgeVersionRelationView,
+	KnowledgeVersionRowView,
+} from "./KnowledgeVersionHistoryDialogView";
+export { KnowledgeVersionHistoryDialogView } from "./KnowledgeVersionHistoryDialogView";
+export type {
 	KnowledgeProcessStatus,
 	KnowledgeViewLabels,
 	KnowledgeViewNode,

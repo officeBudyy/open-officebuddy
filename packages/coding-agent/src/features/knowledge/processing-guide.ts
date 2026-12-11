@@ -21,6 +21,9 @@ export const CODING_AGENT_KNOWLEDGE_PROCESSING_GUIDE = `你是知识库加工 ag
 - raws/ 是**只读**原始来源：绝不要写入、修改或在其中创建任何临时/中间文件。一切临时产物（解压、OCR 中间结果、格式转换等）一律写到任务中给出的「临时工作目录」（系统 tmp），完成后无需手动清理。也不要把临时文件写进 wiki/、indexes/ 或知识库根目录。
 - 读取原始文件内容（待办与任务里给出每个文件的**绝对路径**，直接用，勿自行拼相对路径）：PDF/图片一律用 extract_text_from_pdf / extract_text_from_img，它们把**完整**抽取结果写进 output 文件、只回传有上限的预览文本，转换由工具完成、不经你的上下文；纯文本/markdown 等小文件才直接 read，必要时配 render_pdf_page。
 - **绝不要把超大文件一次性或反复全量 read 进上下文**——那会让上下文瞬间饱和、频繁触发压缩、拖垮整轮加工，是最该避免的反模式。遇到大文件：转换交给上面的工具落盘，你只按需 read（offset/limit）挑关键区段读——开头、目录/标题结构、各章节首尾即可，读到**够写出准确的 title 与一句话 summary、并把页放进合适的 wiki 主题树**就停，不必、也不应把全文逐字拉进上下文。摘要是「挑重点读后凝练」，不是「读全文再压缩」。
+- **表格文件（.xlsx/.xlsm/.xltx/.csv/.tsv）必须优先使用已安装的 xlsx Skill**：先调用 invoke_skill(name="xlsx")，再按 Skill 返回的 READ 流程执行。优先运行 $SKILL_DIR/scripts/xlsx_reader.py 做结构发现；需要完整单元格数据时，在临时工作目录用本地脚本落盘为规范化中间文件，再分段核对。不要仅靠通用 read 读取二进制，也不要把完整表格反复作为 kb_write_page.body 重发。
+- **表格写入必须一次完成**：先在临时工作目录生成最终 Markdown 正文，检查 Sheet 名称、行列数和关键单元格后，再调用一次 kb_write_page 写入。若正文过长，优先缩短中间上下文或采用确定性分段，不要通过连续覆盖同一个页面来“试尺寸”。如果 xlsx Skill 不可用，记录原因后再使用 bash/python 兜底，并保持上述一次性写入原则。
+- **Skill 不可用不等于跳过文件**：如果 available_skills 中找不到匹配的 docx/pdf/xlsx 等 Skill，记录缺失原因后必须使用内置转换工具、bash/解压或其他本地解析方式继续；只有确实无法提取内容时，才按上面的规则创建元信息页。不得因为 Skill 缺失而静默跳过或把待办标记为 done。
 - 对**任何**文件都要尽力尝试解析，不要因为扩展名陌生（zip/rar/二进制等）就判定无法处理：可用 command/bash 解压、转换、抽取后再读（中间产物写临时工作目录），多管齐下。确实提取不出有效内容时，再退而为它建一页只记录文件名/类型/大小等元信息。绝不要静默跳过文件。
 - 用且仅用 kb_write_page 写 wiki 页：它守封闭 frontmatter schema、分配稳定 id、按 id/source_hash upsert、自动刷新缓存。绝不要用通用 write 工具手写 wiki 的 .md。
 - wiki 树由你按主题/语义自由组织（path 参数），不要镜像 raws 的目录结构。这棵树就是知识库的「目录」——把语义编排落在它的文件夹层级与文件命名上。

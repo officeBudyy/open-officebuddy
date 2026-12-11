@@ -104,6 +104,7 @@ export {
 	readFailures,
 	readManifest,
 	readTagsIndex,
+	readWikiDocumentId,
 	type ScannedWikiPage,
 	scanRaws,
 	scanWikiPages,

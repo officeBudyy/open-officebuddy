@@ -106,6 +106,14 @@ function model(overrides: Partial<TeamChatViewModel> = {}): TeamChatViewModel {
 }
 
 describe("TeamComposerConnector", () => {
+	it("opens the left command panel for team attachments", () => {
+		render(<TeamComposerConnector model={model()} actions={actions()} workSurface={null} />);
+		expect(captured.model?.commands?.slashOpen).toBe(false);
+
+		act(() => captured.model?.commands?.onOpen());
+		expect(captured.model?.commands?.slashOpen).toBe(true);
+	});
+
 	it("composes Team state and commands with the existing InputBar contract", () => {
 		const viewActions = actions();
 		render(

@@ -22,6 +22,7 @@ import {
 	resolveKnowledgeFileStatus,
 	shouldHoldForStatuses,
 } from "../lib/knowledge-base";
+import type { VersionHistoryTarget } from "./useKnowledgeVersionHistoryModel";
 
 interface UseKnowledgeContentsModelParams {
 	knowledgeBase: KnowledgeBase;
@@ -55,6 +56,7 @@ export function useKnowledgeContentsModel({ knowledgeBase, search }: UseKnowledg
 	const [anchorId, setAnchorId] = useState<string | null>(null);
 	const [menu, setMenu] = useState<MenuState | null>(null);
 	const [renameNode, setRenameNode] = useState<KnowledgeNode | null>(null);
+	const [versionTarget, setVersionTarget] = useState<VersionHistoryTarget | null>(null);
 	/** 当前面包屑路径链上的某层尚未回填时为 true，用于骨架而非「空目录」闪一下。 */
 	const [levelLoading, setLevelLoading] = useState(false);
 	const confirm = useSetAtom(confirmDialogAtom);
@@ -292,6 +294,11 @@ export function useKnowledgeContentsModel({ knowledgeBase, search }: UseKnowledg
 							onClick: () => openWiki(wikiPath),
 						},
 						{
+							label: t("settings:kbMenuVersions"),
+							icon: "icon-[mdi--history]",
+							onClick: () => setVersionTarget({ wikiPath, name: node.name }),
+						},
+						{
 							label: t("settings:kbWikiDeleteTitle"),
 							icon: "icon-[mdi--file-document-remove-outline]",
 							onClick: () => deleteWiki([node.id], nodeLabel),
@@ -344,6 +351,8 @@ export function useKnowledgeContentsModel({ knowledgeBase, search }: UseKnowledg
 		setSelectedIds,
 		statusFor,
 		submitRename,
+		setVersionTarget,
+		versionTarget,
 		viewMode,
 		visibleNodes,
 	};

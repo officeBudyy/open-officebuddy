@@ -7,6 +7,8 @@ import {
 	InputBarSendAction,
 	InputBarSpeechAction,
 } from "./InputBarToolbar";
+import { InputBarLeadingActions } from "./InputBarToolbarActions";
+import type { InputBarModel } from "./types";
 
 vi.mock("./InputBarToolbarButton", () => ({
 	InputBarToolbarButton: ({ title, onClick }: { title: string; onClick: () => void }) => (
@@ -26,6 +28,34 @@ vi.mock("../SendButton", () => ({
 afterEach(cleanup);
 
 describe("InputBar toolbar abilities", () => {
+	it("shows team attachment actions only inside the opened command panel", () => {
+		const selectFiles = vi.fn();
+		const selectImages = vi.fn();
+		const model = {
+			hasSession: true,
+			commands: { slashOpen: false, onOpen: vi.fn() },
+			routing: undefined,
+			leadingTools: [],
+			activeActions: [],
+			labels: {
+				toolbar: { skills: "Commands", addImage: "Add image", attachFile: "Attach file" },
+				capsule: { removeDefault: "Remove", activeGroup: () => "Actions" },
+			},
+			actions: { handleSelectFiles: selectFiles, handleSelectImages: selectImages },
+		} as unknown as InputBarModel;
+		const view = render(<InputBarLeadingActions model={model} />);
+		const attachmentActions = view.container.querySelector('[data-command-panel-keep-open="true"]');
+		expect(attachmentActions?.className).toBe("hidden");
+
+		view.rerender(<InputBarLeadingActions model={{ ...model, commands: { ...model.commands!, slashOpen: true } }} />);
+		expect(attachmentActions?.className).toContain("flex");
+
+		fireEvent.click(screen.getByRole("button", { name: "Attach file" }));
+		fireEvent.click(screen.getByRole("button", { name: "Add image" }));
+		expect(selectFiles).toHaveBeenCalledOnce();
+		expect(selectImages).toHaveBeenCalledOnce();
+	});
+
 	it("keeps image and file attachment actions independently callable", () => {
 		const onSelectImages = vi.fn();
 		const onSelectFiles = vi.fn();

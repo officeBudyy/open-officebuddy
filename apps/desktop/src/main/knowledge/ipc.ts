@@ -37,6 +37,7 @@ const CHANNELS = {
 	INDEX_RESTORE: "astravia:kb:index-restore",
 	DUPLICATES: "astravia:kb:duplicates",
 	DUPLICATE_RESOLVE: "astravia:kb:duplicate-resolve",
+	RESOLVE_DOCUMENT_ID: "astravia:kb:resolve-document-id",
 	VERSIONS: "astravia:kb:versions",
 	VERSION_RELATIONS: "astravia:kb:version-relations",
 	VERSION_CONFIRM: "astravia:kb:version-confirm",
@@ -79,6 +80,7 @@ export function registerKnowledgeIpc(): void {
 	ipcMain.handle(CHANNELS.INDEX_RESTORE, (_e, name: string) => service.restoreIndex(name));
 	ipcMain.handle(CHANNELS.DUPLICATES, () => service.listDuplicates());
 	ipcMain.handle(CHANNELS.DUPLICATE_RESOLVE, (_e, payload) => service.resolveDuplicate(payload));
+	ipcMain.handle(CHANNELS.RESOLVE_DOCUMENT_ID, (_e, wikiPath: string) => service.resolveDocumentId(wikiPath));
 	ipcMain.handle(CHANNELS.VERSIONS, (_e, documentId: string) => service.listVersions(documentId));
 	ipcMain.handle(CHANNELS.VERSION_RELATIONS, (_e, documentId: string) => service.listVersionRelations(documentId));
 	ipcMain.handle(CHANNELS.VERSION_CONFIRM, (_e, payload) => service.confirmVersion(payload));

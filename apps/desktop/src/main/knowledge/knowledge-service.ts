@@ -11,6 +11,7 @@ import {
 	listKnowledgeVersionRelations,
 	listKnowledgeVersions,
 	queryKnowledge,
+	readWikiDocumentId,
 	rebuildKnowledgeIndexes,
 	recoverKnowledgeIndexJobs,
 	reindexKnowledgeDocument,
@@ -305,6 +306,15 @@ export class KnowledgeService {
 			payload.note,
 		);
 		scheduleKnowledgeBaseCurrentSnapshot();
+	}
+
+	/**
+	 * 从 wiki 绝对路径解析出 documentId。UI 持有的是文件路径，版本 API 按 documentId 查询；
+	 * 解析失败（无 wiki 页/frontmatter 损坏）返回 null，UI 据此显示「尚未建立索引」。
+	 */
+	async resolveDocumentId(wikiPath: string): Promise<string | null> {
+		if (!wikiPath) return null;
+		return (await readWikiDocumentId(wikiPath)) ?? null;
 	}
 
 	listVersions(documentId: string) {

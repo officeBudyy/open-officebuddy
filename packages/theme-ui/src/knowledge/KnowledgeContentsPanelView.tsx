@@ -13,6 +13,7 @@ export interface KnowledgeContentsPanelViewProps {
 	readonly emptyTitle?: string;
 	readonly onBackgroundClick?: (event: { target: EventTarget | null }) => void;
 	readonly renameDialog?: ReactNode;
+	readonly versionsDialog?: ReactNode;
 	readonly skeleton?: ReactNode;
 }
 
@@ -26,6 +27,7 @@ export function KnowledgeContentsPanelView({
 	emptyTitle,
 	onBackgroundClick,
 	renameDialog,
+	versionsDialog,
 	skeleton,
 }: KnowledgeContentsPanelViewProps): JSX.Element {
 	return (
@@ -72,6 +74,7 @@ export function KnowledgeContentsPanelView({
 
 			{contextMenu}
 			{renameDialog}
+			{versionsDialog}
 		</div>
 	);
 }

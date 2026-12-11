@@ -1,28 +1,24 @@
 /**
  * 授权登录（deep link）的发起与回调校验。
  *
- * 客户端唯一的登录方式：把用户送到站点授权页，站点授权后 302 到
- * `astravia://oauth/callback?access_token=…&refresh_token=…`，由自定义协议拉回本进程。
+ * 客户端唯一的登录方式：把用户送到站点授权页，站点授权后 302 到本机
+ * loopback 回调，由回环服务把 token 交给主进程并展示授权完成页。
  *
- * 这条链路上的 token 是明文走 URL query 的，同机任何注册了 `astravia://` 的程序
- * 都可能投递一个回调进来。故发起时生成一次性 state 塞进 client_redirect，
- * 回调必须带回同一个 state 才被接受——挡掉「客户端并未发起授权时被塞回调」。
- * 注意这挡不住 scheme 劫持本身（PKCE 才能解决），单独排期。
+ * 这条链路上的 token 是明文走 URL query 的，但只回传到本机回环服务。发起时
+ * 生成一次性 state 塞进 client_redirect，回调必须带回同一个 state 才被接受，
+ * 避免「客户端并未发起授权时被塞回调」。
  *
  * state 只存内存：进程重启即失效，此时回调会被丢弃，用户重新点一次登录即可。
  * 落盘反而会削弱它的意义，也多一份需要清理的持久状态。
  */
 
 import { randomUUID } from "node:crypto";
-import { app } from "electron";
 import { DEFAULT_SITE_URL } from "../../constants.js";
 import { getAppLogger } from "../../logger.js";
 import { openExternalUrl } from "../../open-external.js";
 import { ensureLoopbackCallbackUrl } from "./oauth-loopback.js";
 
 const log = getAppLogger("auth");
-
-const CALLBACK_URL = "astravia://oauth/callback";
 
 /** 本次授权的一次性 state；null 表示当前没有进行中的授权。 */
 let pendingState: string | null = null;
@@ -33,11 +29,10 @@ export interface OAuthCallbackTokens {
 }
 
 /**
- * 开发模式用 loopback HTTP 回调，打包后用自定义 scheme。
- * 原因见 oauth-loopback.ts 顶部注释。
+ * 所有桌面构建统一使用 loopback HTTP 回调：这样授权完成后浏览器能落到
+ * 本地成功页，同时主进程仍能收到回调。自定义 scheme 继续保留给其它深链。
  */
 async function resolveCallbackUrl(): Promise<string> {
-	if (app.isPackaged) return CALLBACK_URL;
 	return await ensureLoopbackCallbackUrl();
 }
 

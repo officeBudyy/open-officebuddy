@@ -274,6 +274,8 @@ export interface DesktopKnowledgeApi {
 		note?: string;
 	}): Promise<void>;
 	/** 版本历史、关系链与条款级比较。 */
+	/** 从 wiki 页绝对路径解析 documentId；未建立索引或损坏时返回 null。 */
+	resolveDocumentId(wikiPath: string): Promise<string | null>;
 	listVersions(documentId: string): Promise<KnowledgeVersionDto[]>;
 	listVersionRelations(documentId: string): Promise<KnowledgeVersionRelationDto[]>;
 	confirmVersion(payload: {

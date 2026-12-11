@@ -37,7 +37,7 @@
 
 1. ~~Embedding 开启后，历史文档不会自动补向量~~（已补齐：覆盖率统计 + 设置页「回填向量」入口）。
 2. ~~切换 Embedding 模型或维度后，没有自动提示并触发向量全量重建~~（已补齐：切换即新建向量表，覆盖率提示展示需回填数量）。
-3. 政策版本查看、确认、恢复、比较和关系管理的完整 UI 尚未完成。
+3. ~~政策版本查看、确认、恢复、比较和关系管理的完整 UI 尚未完成~~（已补齐：2026-12-09 桌面端右键菜单「版本历史」入口 + 版本对话框，含状态/生效范围、设为当前/确认/撤销/恢复、关系链与条款 compare）。
 4. ~~单文档重建索引已有 IPC/API，但设置页面尚未提供完整入口~~（已补齐）。
 5. ~~数据库损坏后的自动备份、自动重建和失败后的可操作提示还不完整~~（已补齐）。
 6. ~~直接在 Finder/文件管理器删除原始文件仍依赖下一轮轮询~~（已补齐：raws 监听 + 维护互斥对账）。
@@ -219,11 +219,11 @@
 - 不同文件名但内容相同的文件不会静默合并。
 - 用户确认合并后保持同一 `document_id` 并生成正确版本关系。
 
-## 6. 阶段 P1：完善政策版本管理（后端能力已具备，UI 待完成）
+## 6. 阶段 P1：完善政策版本管理（后端与桌面 UI 均已完成）
 
 ### P1-4：版本生命周期和关系
 
-当前状态：索引层已具备版本状态、关系、恢复和条款比较 API；桌面端尚未提供完整版本管理页面。
+当前状态：索引层已具备版本状态、关系、恢复和条款比较 API；桌面端已提供完整版本管理对话框（2026-12-09 补齐）。
 
 支持状态：
 
@@ -243,11 +243,11 @@ draft → pending_review → active → superseded
 - 明确撤销文档不能进入当前查询。
 - 增加历史版本浏览、恢复为当前版本和查看关系链入口。
 
-后续 UI 任务：
+桌面 UI 任务（2026-12-09 已完成）：
 
-- 在知识库文档详情中展示版本列表、状态、生效范围和来源。
-- 提供版本确认、设为当前、恢复历史版本和查看关系链操作。
-- 提供两个版本的新增、删除、修改条款对比视图。
+- [x] 在知识库文档右键菜单提供「版本历史」入口，展示版本列表、状态、生效范围。
+- [x] 提供版本确认、设为当前、撤销、恢复历史版本和查看关系链操作。
+- [x] 提供两个版本的新增、删除、修改条款对比视图。
 
 ### P1-5：实现四种政策查询模式
 
@@ -353,7 +353,7 @@ draft → pending_review → active → superseded
 
 ```text
 第 1 步  ✅ 完成 Embedding 历史文档回填、模型切换检测和向量覆盖率展示
-第 2 步  完成政策版本浏览、确认、恢复、关系链和 compare UI（未开始）
+第 2 步  ✅ 完成政策版本浏览、确认、恢复、关系链和 compare UI（2026-12-09）
 第 3 步  ✅ 增加单文档重建、数据库路径/备份入口和失败详情
 第 4 步  ✅ 增加 Finder 删除事件的即时 Wiki/SQLite 清理
 第 5 步  ✅ 完成数据库损坏自动备份、重建和可操作错误提示
@@ -369,6 +369,18 @@ draft → pending_review → active → superseded
 | 索引状态页 | `index-maintenance.ts` 失败详情、`KnowledgeBaseSettingsView` 单文档重建/数据库路径/打开目录 | `index-recovery.test.ts`、设置页组件测试 |
 | Finder 删除即时清理 | 新增 `apps/desktop/src/main/knowledge/raws-watcher.ts`：fs.watch + 800ms 去抖，在维护互斥内逐页校对源文件、删 Wiki 页、重建缓存并同步 SQLite；加工中延后 3s 重试不打断 LLM 轮 | `raws-watcher.test.ts`（3 用例） |
 | 损坏自动恢复 | 新增 `runtime-knowledge-index/src/db/index-errors.ts` 错误分类；`syncKnowledgeIndex` 遇 corrupt 先备份再从事实源重建一次，`IndexSyncResult.recovered` 透出备份路径；备份文件名同毫秒去重；`IndexStats.reasonKind` 贯通到设置页分类文案 | `index-recovery.test.ts` 新增 3 用例（分类、统计分类原因、自动备份重建） |
+
+### 政策版本 UI 补齐记录（2026-12-09）
+
+后端版本 API（`listKnowledgeVersions` / `listKnowledgeVersionRelations` / `confirmKnowledgeVersion` / `restoreKnowledgeVersion` / `compareKnowledgeVersions`）、IPC 与 preload 契约此前已就绪，本轮只补 renderer 缺口与 documentId 桥梁：
+
+| 部分 | 主要改动 | 验证 |
+| --- | --- | --- |
+| documentId 桥梁 | `runtime-knowledge` 新增 `readWikiDocumentId(wikiAbsolutePath)`，从 wiki 页 frontmatter 读 id；桌面 `knowledge-service.resolveDocumentId` + IPC `astravia:kb:resolve-document-id` + preload `resolveDocumentId` 贯通。无 wiki 页或 frontmatter 损坏返回 null，UI 显示「尚未建立索引」而非崩溃 | `read-wiki-document-id.test.ts` 3 用例（合法/文件缺失/损坏） |
+| 版本对话框 | `theme-ui/knowledge` 新增 `KnowledgeVersionHistoryDialogView`（版本列表、状态徽标、生效范围、设为当前/确认/撤销/恢复、关系链、两段式 compare 选择与条款 diff）；`desktop` 新增 `useKnowledgeVersionHistoryModel` 与 host 组件；知识库文件右键菜单在有 wiki 页时新增「版本历史」入口 | `KnowledgeVersionHistoryDialogView.test.tsx` 4 用例（列表渲染/设为当前/未索引态/compare 门禁） |
+| i18n | 中英文 `settings.json` 补齐 `kbMenuVersions` 与 25 个 `kbVersions*` 键 | 根目录 `tsgo --noEmit` 与桌面端 `tsc --noEmit` 均通过 |
+
+验证：runtime-knowledge 21 文件 119/119 + theme-ui knowledge 4/4（合计 22 文件 123/123）；`git diff --check` 通过。余下：macOS x64 / Windows x64 / Linux x64 真机打包验证（P2-3）。
 
 ## 10. 每阶段质量门禁
 
@@ -396,7 +408,7 @@ draft → pending_review → active → superseded
 - [x] 配置 embedding 后，向量数量和语义检索结果可验证；历史文档可通过设置页「回填向量」补齐。
 - [x] sqlite-vec 失败时自动退化到 FTS5。
 - [x] 基础来源链接和 Markdown 定位已实现；PDF/DOCX/XLSX 需完成各格式真实验收。
-- [ ] 政策版本查看、确认、恢复、关系链和 compare UI 完成。
+- [x] 政策版本查看、确认、恢复、关系链和 compare UI 完成。
 - [x] 索引失败页面提供失败详情、单文档重建和完整路径/备份操作。
 - [x] Finder 删除后能即时清理 Wiki 和 SQLite，不依赖下一轮轮询。
 - [x] 数据库损坏时自动备份并从 raws/wiki 恢复；损坏/版本超前/原生模块/被占用/FTS5 缺失分类提示。

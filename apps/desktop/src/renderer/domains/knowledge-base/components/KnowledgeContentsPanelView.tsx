@@ -8,6 +8,7 @@ import { KnowledgeGrid } from "./KnowledgeGrid";
 import { KnowledgeList } from "./KnowledgeList";
 import { KnowledgeRenameDialog } from "./KnowledgeRenameDialog";
 import { KnowledgeSourcePicker } from "./KnowledgeSourcePicker";
+import { KnowledgeVersionHistoryDialog } from "./KnowledgeVersionHistoryDialog";
 
 interface KnowledgeContentsPanelViewProps {
 	hasNodes: boolean;
@@ -76,6 +77,14 @@ export function KnowledgeContentsPanelView({
 						initialName={model.renameNode.name}
 						onClose={() => model.setRenameNode(null)}
 						onSubmit={model.submitRename}
+					/>
+				) : null
+			}
+			versionsDialog={
+				model.versionTarget ? (
+					<KnowledgeVersionHistoryDialog
+						target={model.versionTarget}
+						onClose={() => model.setVersionTarget(null)}
 					/>
 				) : null
 			}

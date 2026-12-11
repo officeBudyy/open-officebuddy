@@ -210,6 +210,7 @@ export function createSystemApi(
 			restoreIndex: (name) => ipc.invoke("astravia:kb:index-restore", name),
 			listDuplicates: () => ipc.invoke("astravia:kb:duplicates"),
 			resolveDuplicate: (payload) => ipc.invoke("astravia:kb:duplicate-resolve", payload),
+			resolveDocumentId: (wikiPath) => ipc.invoke("astravia:kb:resolve-document-id", wikiPath),
 			listVersions: (documentId) => ipc.invoke("astravia:kb:versions", documentId),
 			listVersionRelations: (documentId) => ipc.invoke("astravia:kb:version-relations", documentId),
 			confirmVersion: (payload) => ipc.invoke("astravia:kb:version-confirm", payload),

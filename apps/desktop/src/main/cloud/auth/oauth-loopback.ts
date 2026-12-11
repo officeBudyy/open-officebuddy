@@ -1,7 +1,7 @@
 /**
- * 开发模式下的 OAuth 回环（loopback）回调服务。
+ * OAuth 回环（loopback）回调服务。
  *
- * 自定义 scheme 在开发模式的 macOS/Linux 上根本走不通：dev 跑的是
+ * 自定义 scheme 在浏览器里只能负责唤回桌面应用，不能同时呈现授权完成页；而且在开发模式的 macOS/Linux 上根本走不通：dev 跑的是
  * node_modules 里的 Electron.app（bundle id com.github.Electron，Info.plist
  * 没有 CFBundleURLTypes），LaunchServices 只会把 `astravia://` 派发给声明过该
  * scheme 的 bundle——也就是安装版 /Applications/Astravia.app。结果是门户回调
@@ -10,10 +10,10 @@
  * handler 指向当前 bundle id，且系统拉起 bundle 时不会带上 dist/main/index.js
  * 这个 argv，即便注册成功也只会开出一个空的 Electron 窗口。
  *
- * 所以开发模式改走 OAuth 标准的 loopback 回调：主进程在 127.0.0.1 上监听一个
+ * 所以开发模式和安装版都走 OAuth 标准的 loopback 回调：主进程在 127.0.0.1 上监听一个
  * 临时端口，client_redirect 指向 http://127.0.0.1:<port>/oauth/callback。
- * 门户侧 /api/auth/deep-link-url 对 `to` 不限制 scheme，无需改动。
- * 打包后仍旧走 `astravia://`。
+ * 服务端只需允许 `http://127.0.0.1:<port>/oauth/callback` 回调地址，无需额外页面路由。
+ * `astravia://` 仍保留给其它桌面深链。
  */
 
 import { createServer } from "node:http";

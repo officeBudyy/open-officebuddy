@@ -129,6 +129,21 @@ export async function scanWikiPages(root: string): Promise<WikiScanResult> {
 	return { pages, errors };
 }
 
+/**
+ * 从 wiki 页的绝对路径读取 documentId（frontmatter.id）。
+ * 桌面 UI 持有的是 raws 文件路径与派生出的 wiki 路径，版本管理 API 则需要 documentId；
+ * 本函数承担这座桥梁。文件不存在或 frontmatter 损坏时返回 undefined，不抛错——
+ * UI 据此显示「该文档尚未建立索引」而不是崩溃。
+ */
+export async function readWikiDocumentId(wikiAbsolutePath: string): Promise<string | undefined> {
+	try {
+		const content = await readFile(wikiAbsolutePath, "utf-8");
+		return parseWikiPage(content).frontmatter.id;
+	} catch {
+		return undefined;
+	}
+}
+
 // ---------- 读写 wiki 页 ----------
 
 /** 写入一个 wiki 页（相对 wiki/ 的路径），自动建目录。 */
