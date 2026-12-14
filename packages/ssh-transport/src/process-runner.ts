@@ -58,3 +58,8 @@ export interface SshProcessRunner {
 
 /** `ssh` 自身的退出码。255 是 OpenSSH 用来表示「连接层失败」的保留值。 */
 export const SSH_TRANSPORT_FAILURE_EXIT_CODE = 255;
+
+/** Windows 版 OpenSSH 连接层失败会以 -1 退出，Node 可能将其表示为无符号的 4294967295。 */
+export function isSshTransportFailureExitCode(exitCode: number | null): boolean {
+	return exitCode === SSH_TRANSPORT_FAILURE_EXIT_CODE || exitCode === 0xffff_ffff || exitCode === -1;
+}

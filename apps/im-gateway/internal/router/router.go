@@ -43,7 +43,9 @@ type Router struct {
 	queues map[string]chan transport.InboundMessage
 	closed bool
 
-	wg sync.WaitGroup
+	turnCtx    context.Context
+	cancelTurn context.CancelFunc
+	wg         sync.WaitGroup
 }
 
 // New constructs a Router. None of the arguments may be nil; conversationCwd
@@ -55,6 +57,7 @@ func New(
 	pool *hostclient.ProcessPool,
 	conversationCwd string,
 ) *Router {
+	turnCtx, cancelTurn := context.WithCancel(context.Background())
 	return &Router{
 		tr:              tr,
 		commands:        commands,
@@ -62,6 +65,8 @@ func New(
 		pool:            pool,
 		conversationCwd: conversationCwd,
 		queues:          make(map[string]chan transport.InboundMessage),
+		turnCtx:         turnCtx,
+		cancelTurn:      cancelTurn,
 	}
 }
 
@@ -135,6 +140,9 @@ func (r *Router) Shutdown() {
 	}
 	r.queues = nil
 	r.mu.Unlock()
+	// Closing queues only interrupts messages that are still queued. A turn
+	// already waiting for the host must receive cancellation before wg.Wait.
+	r.cancelTurn()
 	r.wg.Wait()
 }
 
@@ -150,6 +158,10 @@ func convKey(userID, chatID string) string {
 // afterwards. The turn ends at agent_end; the next message starts a fresh one.
 func (r *Router) processConversation(ctx context.Context, queue chan transport.InboundMessage) {
 	defer r.wg.Done()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(r.turnCtx, cancel)
+	defer stop()
 
 	// pending carries a message that was dequeued but turned out to belong to
 	// the next turn — set by runTurn when a turn ends in the narrow window

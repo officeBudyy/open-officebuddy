@@ -45,9 +45,8 @@ export function buildRemoteCommand(command: string, options: RemoteCommandOption
 	// 整段脚本会作为位置参数再被引用一层，因此这里的引号会在最终命令串里出现二次转义。
 	// 两层分开构造，才能各自断言。
 	const script = quoteShellArgument(buildRemoteScript(command, options));
-	// `${SHELL:-/bin/sh}`：远端账号可能没设 SHELL（cron、部分容器镜像），缺省回落到 sh。
 	if (options.processToken === undefined) {
-		return `/bin/sh -c 'exec "\${SHELL:-/bin/sh}" -l -c "$1"' astravia ${script}`;
+		return `/bin/sh -c ${quoteShellArgument(`${SELECT_LOGIN_SHELL}; exec "$l" -l -c "$1"`)} astravia ${script}`;
 	}
 	assertProcessToken(options.processToken);
 	const launcher = [
@@ -62,13 +61,36 @@ export function buildRemoteCommand(command: string, options: RemoteCommandOption
 		// 自己的 pid（前缀 p），终止时退化为杀单个进程及其直接子进程。
 		`g=$(ps -o pgid= -p $$ 2>/dev/null | tr -d ' ')`,
 		`if [ -n "$g" ] && { [ "$g" = "$$" ] || [ "$g" = "$PPID" ]; }; then printf 'g%s' "$g" > "$f"; else printf 'p%s' "$$" > "$f"; fi`,
-		`"\${SHELL:-/bin/sh}" -l -c "$1"`,
+		SELECT_LOGIN_SHELL,
+		`"$l" -l -c "$1"`,
 		"s=$?",
 		`rm -f -- "$f"`,
 		"exit $s",
 	].join("\n");
 	return `/bin/sh -c ${quoteShellArgument(launcher)} astravia ${script}`;
 }
+
+/**
+ * 把交给 sshd 登录 shell 的命令固定成各类 shell 都能解释的 `/bin/sh -c` 形式。
+ * csh/tcsh 对多行单引号和 `!` 有特殊语义，遇到这些字符时用 printf 八进制还原。
+ */
+export function wrapForLoginShell(command: string): string {
+	if (!LOGIN_SHELL_UNSAFE.test(command)) return `/bin/sh -c ${quoteShellArgument(command)}`;
+	let format = "";
+	for (const char of command) {
+		const code = char.codePointAt(0) ?? 0;
+		if (char === "%") format += "%%";
+		else if (code < 0x20 || code === 0x7f || char === "!" || char === "'" || char === "\\") {
+			format += `\\${code.toString(8).padStart(3, "0")}`;
+		} else format += char;
+	}
+	if (format.startsWith("-")) format = `\\055${format.slice(1)}`;
+	return `/bin/sh -c ${quoteShellArgument(`eval "$(printf '${format}')"`)}`;
+}
+
+// biome-ignore lint/suspicious/noTemplateCurlyInString: this is remote shell syntax.
+const SELECT_LOGIN_SHELL = 'case "x${SHELL##*/}" in x | xcsh | xtcsh) l=/bin/sh ;; *) l=$SHELL ;; esac';
+const LOGIN_SHELL_UNSAFE = /[\x00-\x08\x0a-\x1f\x7f!]/;
 
 /**
  * 终止一条带 `processToken` 启动的命令及其派生的全部进程。

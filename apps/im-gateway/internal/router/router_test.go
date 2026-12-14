@@ -375,6 +375,74 @@ func TestRouter_CoalescesBurstDuringAcquire(t *testing.T) {
 	}
 }
 
+type shutdownBlockingClient struct {
+	started   chan struct{}
+	cancelled chan struct{}
+	startOnce sync.Once
+	closeOnce sync.Once
+}
+
+func (c *shutdownBlockingClient) OpenSession(_ context.Context, _, sessionPath string) (hostclient.HostSession, error) {
+	if sessionPath == "" {
+		sessionPath = "/sessions/shutdown-blocking.jsonl"
+	}
+	return &shutdownBlockingSession{client: c, path: sessionPath, events: make(chan hostclient.AgentEvent)}, nil
+}
+
+type shutdownBlockingSession struct {
+	client *shutdownBlockingClient
+	path   string
+	events chan hostclient.AgentEvent
+}
+
+func (s *shutdownBlockingSession) Send(ctx context.Context, cmd hostclient.Command) (hostclient.Response, error) {
+	if cmd.Type == hostclient.CommandTypePrompt {
+		s.client.startOnce.Do(func() { close(s.client.started) })
+		<-ctx.Done()
+		s.client.closeOnce.Do(func() { close(s.client.cancelled) })
+		return hostclient.Response{}, ctx.Err()
+	}
+	return hostclient.Response{Success: true}, nil
+}
+func (s *shutdownBlockingSession) SendNoReply(context.Context, hostclient.Command) error { return nil }
+func (s *shutdownBlockingSession) Events() <-chan hostclient.AgentEvent                  { return s.events }
+func (s *shutdownBlockingSession) SessionPath() string                                   { return s.path }
+func (s *shutdownBlockingSession) Close() error                                          { return nil }
+
+func TestRouter_ShutdownCancelsInFlightTurn(t *testing.T) {
+	tr := newFakeTransport()
+	st := newFakeStore()
+	client := &shutdownBlockingClient{started: make(chan struct{}), cancelled: make(chan struct{})}
+	r := New(tr, command.NewRouter(), st, hostclient.NewProcessPool(client, 1), testCwd)
+
+	if err := r.HandleInbound(context.Background(), transport.InboundMessage{
+		Platform: "fake", ChatID: "c1", UserID: "u1", Text: "long-running prompt",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-client.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("turn did not reach the blocking host session")
+	}
+
+	done := make(chan struct{})
+	go func() {
+		r.Shutdown()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Shutdown waited for an in-flight turn after cancellation")
+	}
+	select {
+	case <-client.cancelled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("in-flight Send did not observe router cancellation")
+	}
+}
+
 // streamingFakeClient hands out a fresh streamingFakeSession on every Acquire.
 // Each call gets a unique synthesized sessionPath so the pool (keyed by
 // resolved path) doesn't collapse independent sessions onto a single
