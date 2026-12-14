@@ -15,7 +15,9 @@ const devServerUrl = process.env.ASTRAVIA_DESKTOP_DEV_URL;
 const RESIZE_OBSERVER_DELIVERY_WARNING = "ResizeObserver loop completed with undelivered notifications.";
 
 function isChromiumResizeObserverDiagnostic(message: string, line: number, sourceId: string): boolean {
-	return line === 0 && sourceId === "" && message === RESIZE_OBSERVER_DELIVERY_WARNING;
+	return (
+		line === 0 && sourceId === "" && message.replace(/^Uncaught\s+/i, "").trim() === RESIZE_OBSERVER_DELIVERY_WARNING
+	);
 }
 
 export const iconPath: Record<string, string> = {
