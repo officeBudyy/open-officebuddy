@@ -1,10 +1,11 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, resolve as resolvePath } from "node:path";
 import { getAstraviaHomePath } from "@astravia/action-rpc";
 import type { SandboxShellGrant } from "@astravia/runtime-core/sandbox";
 import type { ForegroundCommandOperations } from "@astravia/runtime-tools";
+import { findLinuxBubblewrapBinary, findUnixExecutableOnPath } from "../executables.js";
 import { getSandboxShellGrant } from "../sandbox-permissions.js";
 import type { NodeSandboxEnvironment, NodeSandboxShell } from "./contracts.js";
 
@@ -51,41 +52,20 @@ function killProcessGroup(pid: number): void {
 	}
 }
 
-function findOnPathUnix(binary: string): string | undefined {
-	try {
-		const result = spawnSync("which", [binary], { encoding: "utf-8", timeout: 5000 });
-		if (result.status !== 0 || !result.stdout) return undefined;
-		const firstMatch = result.stdout.trim().split(/\r?\n/)[0];
-		return firstMatch && existsSync(firstMatch) ? firstMatch : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
 export function resolveLinuxBubblewrapPath(explicitPath?: string): string {
-	const explicitCandidates = [explicitPath, process.env.ASTRAVIA_LINUX_BWRAP_PATH].filter(
-		(value): value is string => typeof value === "string" && value.trim().length > 0,
-	);
-	for (const candidate of explicitCandidates) {
-		if (isAbsolute(candidate) && existsSync(candidate)) return candidate;
-		const resolved = findOnPathUnix(candidate);
-		if (resolved) return resolved;
+	const binary = findLinuxBubblewrapBinary({ explicitPath });
+	if (!binary) {
+		throw new Error(
+			"Linux sandbox requires bubblewrap. Install `bwrap`/`bubblewrap` or set ASTRAVIA_LINUX_BWRAP_PATH to an executable.",
+		);
 	}
-	const pathCandidates = ["bwrap", "bubblewrap"];
-	for (const candidate of pathCandidates) {
-		const resolved = findOnPathUnix(candidate);
-		if (resolved) return resolved;
-	}
-	const searched = [...explicitCandidates, ...pathCandidates].map((item) => `  - ${item}`).join("\n");
-	throw new Error(
-		"Linux sandbox requires bubblewrap. Install `bwrap`/`bubblewrap` or set ASTRAVIA_LINUX_BWRAP_PATH." +
-			`\nSearched:\n${searched}`,
-	);
+	if (!existsSync(binary.path)) throw new Error(`Configured Linux sandbox binary does not exist: ${binary.path}`);
+	return binary.path;
 }
 
 function resolveLinuxShellCommand(resolveShell: () => NodeSandboxShell): NodeSandboxShell {
 	const shell = resolveShell();
-	const executable = isAbsolute(shell.executable) ? shell.executable : findOnPathUnix(shell.executable);
+	const executable = isAbsolute(shell.executable) ? shell.executable : findUnixExecutableOnPath(shell.executable);
 	if (!executable) throw new Error(`Linux sandbox shell not found on PATH: ${shell.executable}`);
 	return { executable, args: shell.args };
 }

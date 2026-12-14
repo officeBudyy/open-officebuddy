@@ -33,6 +33,11 @@ export {
 	type WindowsSandboxPolicyOptions,
 } from "./commands/windows-policy.js";
 export {
+	findLinuxBubblewrapBinary,
+	findUnixExecutableOnPath,
+	type LinuxSandboxBackend,
+} from "./executables.js";
+export {
 	createNodeSandboxHost,
 	type NodeSandboxHost,
 	type NodeSandboxHostOptions,
