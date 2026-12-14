@@ -61,6 +61,7 @@
 		"backgroundTasks": {
 			"statusRunning": "运行中",
 			"statusCompleted": "已完成",
+			"statusExited": "已退出",
 			"statusFailed": "失败",
 			"statusKilled": "已终止",
 			"subagentStatusPending": "排队中",
@@ -70,7 +71,9 @@
 			"durationHour": "{{hr}} 小时 {{min}} 分",
 			"empty": "暂无后台任务",
 			"clearFinished": "清除已结束 ({{count}})",
-			"stop": "终止"
+			"stop": "终止",
+			"detachedBadge": "常驻进程",
+			"detachedHint": "进程组 {{processGroupId}} 仍在运行"
 		},
 		"mcpTasks": {
 			"statusWorking": "处理中",

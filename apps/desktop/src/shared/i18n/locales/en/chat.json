@@ -61,6 +61,7 @@
 		"backgroundTasks": {
 			"statusRunning": "Running",
 			"statusCompleted": "Completed",
+			"statusExited": "Exited",
 			"statusFailed": "Failed",
 			"statusKilled": "Killed",
 			"subagentStatusPending": "Pending",
@@ -70,7 +71,9 @@
 			"durationHour": "{{hr}}h {{min}}m",
 			"empty": "No background tasks",
 			"clearFinished": "Clear finished ({{count}})",
-			"stop": "Stop"
+			"stop": "Stop",
+			"detachedBadge": "Detached",
+			"detachedHint": "Process group {{processGroupId}} is still running"
 		},
 		"mcpTasks": {
 			"statusWorking": "Working",

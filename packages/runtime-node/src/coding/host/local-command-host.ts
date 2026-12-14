@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { createWriteStream, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, createWriteStream, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate } from "node:timers";
@@ -9,8 +9,10 @@ import type {
 	BackgroundCommandHost,
 	BackgroundCommandOutputStore,
 	BackgroundCommandProcessOperations,
+	DetachedProcessRegistry,
 } from "../shared/background-command-host.js";
 import type { ForegroundCommandExecutorOptions } from "../shared/foreground-command-executor.js";
+import { isProcessGroupAlive, isSameProcessGroup, watchDetachedProcessGroup } from "./detached-process-group.js";
 import { killNodeProcessTree } from "./process-tree.js";
 
 export interface NodeShellCommand {
@@ -28,7 +30,12 @@ export interface NodeForegroundCommandHostOptions {
 export interface NodeBackgroundCommandHostOptions {
 	readonly resolveShell: () => NodeShellCommand;
 	readonly normalizeOutput?: (value: string) => string;
+	readonly detachedProcessRegistry?: DetachedProcessRegistry;
+	readonly detachedGraceMs?: number;
+	readonly detachedPollMs?: number;
 }
+
+const DEFAULT_DETACHED_GRACE_MS = 500;
 
 export function createNodeForegroundCommandHost(
 	options: NodeForegroundCommandHostOptions,
@@ -45,6 +52,7 @@ export function createNodeBackgroundCommandHost(options: NodeBackgroundCommandHo
 	return {
 		processOperations: createBackgroundProcessOperations(options),
 		outputStore: localBackgroundCommandOutputStore,
+		...(options.detachedProcessRegistry ? { detachedProcessRegistry: options.detachedProcessRegistry } : {}),
 	};
 }
 
@@ -141,21 +149,52 @@ function createBackgroundProcessOperations(
 				windowsHide: true,
 			});
 			const decoder = new TextDecoder();
+			let deliverOutput = request.onOutput;
 			const onData = (data: Buffer): void => {
 				const decoded = decoder.decode(data, { stream: true });
 				const text = (options.normalizeOutput?.(decoded) ?? decoded).replaceAll("\r", "");
-				if (text) request.onOutput(text);
+				if (text) deliverOutput(text);
 			};
 			let settled = false;
+			let stopping = false;
 			const cleanup = (): void => {
 				child.stdout?.destroy();
 				child.stderr?.destroy();
 			};
+			const completeExit = (exitCode: number | null): void => {
+				const processGroupId = child.pid;
+				if (
+					stopping ||
+					!request.onDetached ||
+					processGroupId === undefined ||
+					!isProcessGroupAlive(processGroupId)
+				) {
+					cleanup();
+					request.onExit(exitCode ?? undefined);
+					return;
+				}
+				const grace = setTimeout(() => {
+					if (stopping || !isProcessGroupAlive(processGroupId)) {
+						cleanup();
+						request.onExit(exitCode ?? undefined);
+						return;
+					}
+					const group = watchDetachedProcessGroup(processGroupId, Date.now(), {
+						pollMs: options.detachedPollMs,
+						onRelease: () => {
+							deliverOutput = () => {};
+						},
+					});
+					deliverOutput = (text) => group.push(text);
+					request.onDetached?.(group);
+					request.onExit(exitCode ?? undefined);
+				}, options.detachedGraceMs ?? DEFAULT_DETACHED_GRACE_MS);
+				grace.unref?.();
+			};
 			const settleExit = (exitCode: number | null): void => {
 				if (settled) return;
 				settled = true;
-				cleanup();
-				request.onExit(exitCode ?? undefined);
+				completeExit(exitCode);
 			};
 			const settleError = (error: Error): void => {
 				if (settled) return;
@@ -170,10 +209,18 @@ function createBackgroundProcessOperations(
 			child.once("error", settleError);
 			return {
 				stop() {
+					stopping = true;
 					if (child.pid) killNodeProcessTree(child.pid);
 					else child.kill();
 				},
 			};
+		},
+		async reattach(record) {
+			if (process.platform === "win32") return undefined;
+			if (!(await isSameProcessGroup(record.processGroupId, record.adoptedAt))) return undefined;
+			return watchDetachedProcessGroup(record.processGroupId, record.adoptedAt, {
+				pollMs: options.detachedPollMs,
+			});
 		},
 	};
 }
@@ -187,6 +234,20 @@ const localBackgroundCommandOutputStore: BackgroundCommandOutputStore = {
 			append: (text) => stream.write(text),
 			read: (offset) => readFileSync(path).subarray(offset).toString("utf-8"),
 			close: () => stream.end(),
+		};
+	},
+	open(path) {
+		return {
+			path,
+			append: (text) => {
+				try {
+					appendFileSync(path, text);
+				} catch {
+					// The earlier output may have been cleaned from the temp directory.
+				}
+			},
+			read: (offset) => readFileSync(path).subarray(offset).toString("utf-8"),
+			close: () => {},
 		};
 	},
 };

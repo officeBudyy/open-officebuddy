@@ -12,6 +12,12 @@ export interface BackgroundTask {
 	toolCallId?: string;
 	/** 输出尾部（约 2KB），用于实时滚动显示。 */
 	tail: string;
+	/** 普通命令或命令退出后仍存活的进程组任务。 */
+	kind?: "command" | "detached-process";
+	/** 被收编的 POSIX 进程组 ID。 */
+	processGroupId?: number;
+	/** 普通命令退出后对应的常驻任务 ID。 */
+	detachedTaskId?: string;
 	/** status 为 killed 时，记录终止来源（caller / agent / dispose）。 */
 	endedBy?: "caller" | "agent" | "dispose";
 }
