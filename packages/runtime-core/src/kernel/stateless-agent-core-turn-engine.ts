@@ -159,7 +159,9 @@ export class StatelessAgentCoreTurnEngine implements TurnEnginePort {
 			observer: () => eventDelivery.recordEmission(),
 			resolveTools: async ({ modelCallIndex, messages: frameMessages, signal }) => {
 				const frame = await resolveFrame(modelCallIndex, frameMessages, signal);
-				return [...frame.tools.values()].map((tool) => toAgentTool(tool, request, identities));
+				return [...frame.tools.values(), ...(frame.unlistedTools?.values() ?? [])].map((tool) =>
+					toAgentTool(tool, request, identities),
+				);
 			},
 			resolveModelCall: async ({ modelCallIndex, messages: callMessages, tools, signal }) => {
 				// A budget stop response intentionally resolves with no tools, so
@@ -756,6 +758,7 @@ function toAgentTool(
 		name: tool.name,
 		description: tool.description,
 		inputSchema: modelTool.parameters,
+		...(tool.unlisted === true ? { unlisted: true } : {}),
 		executionMode: tool.executionMode,
 		runPolicy: tool.runPolicy
 			? {

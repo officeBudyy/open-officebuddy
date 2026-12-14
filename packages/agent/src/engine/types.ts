@@ -123,6 +123,8 @@ export interface RuntimeToolDefinition<TSchemaDef extends TSchema = TSchema, TDe
 	};
 	/** Optional host validator for standard JSON Schema or other schema dialects. */
 	readonly validateInput?: (input: ToolCall["arguments"]) => Static<TSchemaDef>;
+	/** Keep the tool executable for dispatch while omitting its schema from the provider request. */
+	readonly unlisted?: boolean;
 	execute(
 		input: Static<TSchemaDef>,
 		context: RuntimeToolExecutionContext<TDetails>,
