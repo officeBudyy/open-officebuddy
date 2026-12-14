@@ -12,17 +12,28 @@ import {
 	createNodeSandboxCodingToolEnvironment,
 	type ForegroundCommandOperations,
 } from "@astravia/runtime-node/coding";
-import { clearSessionGrants, getSandboxShellGrant, type NodeSandboxPlatform } from "@astravia/runtime-node/sandbox";
+import {
+	clearSessionGrants,
+	getSandboxShellGrant,
+	type NodeSandboxPlatform,
+	setSandboxSessionReadRootResolver,
+} from "@astravia/runtime-node/sandbox";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CodingAgentSandboxAuthorizationPort } from "../../src/execution/sandbox/authorization-contract.js";
 import { createCodingAgentSandboxToolRegistrations } from "../../src/execution/sandbox/tool-registrations.js";
 import { ALL_SCENARIOS } from "../../src/profiles/index.js";
 import { declareCodingAgentPlatformTools } from "../../src/tool-policy/platform-tool-declarations.js";
 
-const SESSION_IDS = ["sandbox-read-session", "sandbox-deny-session", "sandbox-shell-session"] as const;
+const SESSION_IDS = [
+	"sandbox-read-session",
+	"sandbox-deny-session",
+	"sandbox-shell-session",
+	"sandbox-sibling-session",
+] as const;
 
 afterEach(() => {
 	for (const sessionId of SESSION_IDS) clearSessionGrants(sessionId);
+	setSandboxSessionReadRootResolver(undefined);
 });
 
 describe("Coding Agent sandbox tool registrations", () => {
@@ -111,6 +122,43 @@ describe("Coding Agent sandbox tool registrations", () => {
 		} finally {
 			await rm(cwd, { recursive: true, force: true });
 			await rm(outsideRoot, { recursive: true, force: true });
+		}
+	});
+
+	it("allows session-scoped sibling reads but still confirms sibling writes", async () => {
+		const cwd = await mkdtemp(join(tmpdir(), "astravia-sandbox-sibling-cwd-"));
+		const sibling = await mkdtemp(join(tmpdir(), "astravia-sandbox-sibling-"));
+		const siblingPath = join(sibling, "guide.md");
+		await writeFile(siblingPath, "sibling content", "utf8");
+		const prompts: RecordedAuthorizationRequest[] = [];
+		try {
+			setSandboxSessionReadRootResolver(() => [sibling]);
+			const registrations = createRegistrations({
+				cwd,
+				platform: "win32",
+				decision: "deny",
+				sessionId: "sandbox-sibling-session",
+				prompts,
+			});
+			const readResult = await requireTool(registrations, "read").execute(
+				createRequest("sandbox-sibling-session", { path: siblingPath }),
+			);
+			expect(readResult.content[0]).toMatchObject({
+				type: "text",
+				text: expect.stringContaining("sibling content"),
+			});
+			expect(prompts).toEqual([]);
+
+			await expect(
+				requireTool(registrations, "write").execute(
+					createRequest("sandbox-sibling-session", { path: join(sibling, "new.md"), content: "x" }),
+				),
+			).rejects.toThrow('is outside workspace root for tool "write"');
+			expect(prompts).toHaveLength(1);
+			expect(prompts[0]).toMatchObject({ toolName: "write", capability: "file.write" });
+		} finally {
+			await rm(cwd, { recursive: true, force: true });
+			await rm(sibling, { recursive: true, force: true });
 		}
 	});
 

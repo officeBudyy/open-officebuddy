@@ -24,6 +24,8 @@ export interface CodingAgentSandboxHostServices {
 	isDeniedPath(targetPath: string): boolean;
 	findSessionGrant(sessionId: string, request: SandboxPermissionRequest): SandboxSessionGrantEntry | undefined;
 	addSessionGrant(sessionId: string, request: SandboxPermissionRequest): SandboxSessionGrantEntry;
+	/** Read may cross the current workspace only when the session explicitly exposes the target root. */
+	findSessionReadRoot?(sessionId: string, targetBoundary: string): Promise<string | undefined>;
 	runWithShellGrant<T>(cwd: string, grant: SandboxShellGrant, callback: () => Promise<T>): Promise<T>;
 }
 

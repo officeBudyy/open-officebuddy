@@ -13,6 +13,7 @@ import {
 	assertSandboxPathNotDenied,
 	collectShellWritePermissionRequests,
 	findSessionGrant,
+	findSessionReadRoot,
 	isDeniedSandboxPath,
 	runWithSandboxShellGrant,
 } from "./sandbox-permissions.js";
@@ -35,6 +36,7 @@ export interface NodeSandboxHost {
 	collectShellWritePermissionRequests(command: string, cwd: string): SandboxPermissionRequest[];
 	isDeniedPath(targetPath: string): boolean;
 	findSessionGrant(sessionId: string, request: SandboxPermissionRequest): SandboxSessionGrantEntry | undefined;
+	findSessionReadRoot(sessionId: string, targetBoundary: string): Promise<string | undefined>;
 	addSessionGrant(sessionId: string, request: SandboxPermissionRequest): SandboxSessionGrantEntry;
 	runWithShellGrant<T>(cwd: string, grant: SandboxShellGrant, callback: () => Promise<T>): Promise<T>;
 }
@@ -51,6 +53,7 @@ export function createNodeSandboxHost(options: NodeSandboxHostOptions = {}): Nod
 		collectShellWritePermissionRequests,
 		isDeniedPath: isDeniedSandboxPath,
 		findSessionGrant,
+		findSessionReadRoot,
 		addSessionGrant,
 		runWithShellGrant: runWithSandboxShellGrant,
 	};

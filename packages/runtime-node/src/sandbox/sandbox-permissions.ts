@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
+import { realpath } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import { getAstraviaConfigDirName } from "@astravia/action-rpc";
@@ -109,6 +110,47 @@ export const nodeSandboxGrantStore: RuntimeSandboxGrantStore = {
 	revokeAll: revokeAllSessionGrants,
 	clear: clearSessionGrants,
 };
+
+// =============================================================================
+// Session-scoped additional read roots (for example, sibling projects)
+// =============================================================================
+
+export type SandboxSessionReadRootResolver = (sessionId: string) => Promise<readonly string[]> | readonly string[];
+
+let sessionReadRootResolver: SandboxSessionReadRootResolver | undefined;
+
+export function setSandboxSessionReadRootResolver(resolver: SandboxSessionReadRootResolver | undefined): void {
+	sessionReadRootResolver = resolver;
+}
+
+async function realpathOrResolved(path: string): Promise<string> {
+	try {
+		return await realpath(path);
+	} catch {
+		return resolvePath(path);
+	}
+}
+
+/** Returns the session read root covering a target, or undefined when it is not authorized. */
+export async function findSessionReadRoot(sessionId: string, targetBoundary: string): Promise<string | undefined> {
+	const resolver = sessionReadRootResolver;
+	if (!sessionId || !resolver) return undefined;
+	if (isDeniedSandboxPath(targetBoundary)) return undefined;
+	let roots: readonly string[];
+	try {
+		roots = await resolver(sessionId);
+	} catch {
+		return undefined;
+	}
+	const target = await realpathOrResolved(targetBoundary);
+	if (isDeniedSandboxPath(target)) return undefined;
+	for (const root of roots) {
+		if (typeof root !== "string" || !isAbsolute(root)) continue;
+		const boundary = await realpathOrResolved(root);
+		if (isPathInsideRoot(target, boundary)) return root;
+	}
+	return undefined;
+}
 
 function expandHome(inputPath: string): string {
 	if (inputPath === "~") return homedir();
