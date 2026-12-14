@@ -1,5 +1,6 @@
 export type BackgroundCommandStatus = "running" | "completed" | "failed" | "killed";
 export type BackgroundCommandStopReason = "caller" | "agent" | "dispose";
+export type BackgroundCommandKind = "command" | "detached-process";
 
 export interface BackgroundCommandSnapshot {
 	readonly id: string;
@@ -13,6 +14,10 @@ export interface BackgroundCommandSnapshot {
 	readonly toolCallId?: string;
 	readonly tail: string;
 	readonly endedBy?: BackgroundCommandStopReason;
+	/** Absent means a command owned entirely by the current service. */
+	readonly kind?: BackgroundCommandKind;
+	readonly processGroupId?: number;
+	readonly detachedTaskId?: string;
 }
 
 export type BackgroundCommandEvent =
