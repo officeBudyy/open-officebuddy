@@ -40,6 +40,35 @@ describe("CatalogRoutedRuntimeHostSessionBackend", () => {
 		await runtime.close();
 	});
 
+	it("coalesces a legacy path with its resolved canonical path", async () => {
+		const entered = deferred();
+		const proceed = deferred();
+		const createAssembly = vi.fn(async (request: RuntimeSessionCreateRequest) => {
+			entered.resolve();
+			await proceed.promise;
+			return {
+				...assembly("session-canonical"),
+				lifecycle: { ...assembly("session-canonical").lifecycle, sessionPath: request.sessionPath },
+			};
+		});
+		const runtime = new RuntimeHost({
+			sessionBackend: { createAssembly },
+			resolveSessionPath: async ({ sessionPath }) =>
+				sessionPath.endsWith(".legacy.jsonl") ? "C:/sessions/canonical.conversation.jsonl" : sessionPath,
+		});
+
+		const first = runtime.createSession({ sessionPath: "C:/sessions/history.legacy.jsonl" });
+		await entered.promise;
+		const second = runtime.createSession({ sessionPath: "C:/sessions/canonical.conversation.jsonl" });
+		expect(createAssembly).toHaveBeenCalledOnce();
+		proceed.resolve();
+		expect(await Promise.all([first, second])).toEqual([
+			{ sessionId: "session-canonical" },
+			{ sessionId: "session-canonical" },
+		]);
+		await runtime.close();
+	});
+
 	it("exposes a session-scoped view without creating a second lifecycle owner", async () => {
 		const dispose = vi.fn(async () => {});
 		const retry = vi.fn(async () => {});

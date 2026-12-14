@@ -32,6 +32,7 @@ import {
 } from "@astravia/runtime-core";
 import {
 	createDesktopHistoricalSessionFormat,
+	createDesktopHistoricalSessionPathResolver,
 	createDesktopResultArtifactRuntime,
 	createDesktopRuntimeHostPlatformServices,
 	createRuntimeSessionCompactionLogger,
@@ -307,6 +308,7 @@ export function createDesktopRuntimeComposition(): DesktopRuntimeComposition {
 				},
 			});
 		},
+		resolveSessionPath: createDesktopHistoricalSessionPathResolver(historicalFormat.sessionCatalog),
 		sessionCatalog: new CompositeRuntimeSessionCatalog(
 			[historicalFormat.sessionCatalog, conversationCatalog],
 			platformServices.pathServices.normalize,

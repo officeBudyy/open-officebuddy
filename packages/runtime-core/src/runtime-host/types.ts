@@ -136,6 +136,12 @@ export interface RuntimeHostAgentInstallation {
 	retire(): RuntimeHostAgentInstallationRetirement;
 }
 
+/** Request for resolving a persisted session path before opening it. */
+export interface RuntimeSessionPathResolveRequest {
+	readonly sessionPath: string;
+	readonly sessionDir?: string;
+}
+
 export interface RuntimeHostOptions {
 	/**
 	 * 会话组合后端。生产宿主应在 Composition Root 显式注入；未注入时只有
@@ -159,6 +165,8 @@ export interface RuntimeHostOptions {
 	sessionFileHistoryReader?: RuntimeSessionFileHistoryReader;
 	/** 既有会话文件到宿主可用能力的显式映射。 */
 	sessionAccessResolver?: RuntimeSessionAccessResolver;
+	/** Resolve a legacy session path to the canonical path opened by the backend. */
+	resolveSessionPath?: (request: RuntimeSessionPathResolveRequest) => Promise<string>;
 	/** 进程级共享模型资源。 */
 	sharedModelController?: RuntimeSharedModelController;
 	/** Platform path and directory operations. Omit in non-filesystem hosts. */
