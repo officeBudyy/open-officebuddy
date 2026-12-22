@@ -14,17 +14,25 @@ export interface ReadToolInput extends ToolEventInputBase {
 	limit?: number;
 }
 
+/** @deprecated Legacy block-edit input. Current edit calls use {@link AnchorEditInput}. */
 export interface BlockEditInput {
 	oldText: string;
 	oldEndText?: string;
 	newText: string;
 }
 
+export interface AnchorEditInput {
+	anchor: string;
+	end_anchor?: string;
+	new_text: string;
+	insert_after?: boolean;
+}
+
 export interface EditToolInput extends ToolEventInputBase {
 	path: string;
 	oldText?: string;
 	newText?: string;
-	edits?: BlockEditInput[];
+	edits?: AnchorEditInput[];
 }
 
 export interface WriteToolInput extends ToolEventInputBase {

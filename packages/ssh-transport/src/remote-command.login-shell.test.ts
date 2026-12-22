@@ -6,7 +6,7 @@ describe("remote commands with non-POSIX login shells", () => {
 		const command = buildRemoteCommand("echo hi");
 		expect(command).toContain("xcsh | xtcsh) l=/bin/sh");
 		expect(command).toContain('exec "$l" -l -c "$1"');
-		expect(command).not.toContain("${SHELL:-/bin/sh}");
+		expect(command).not.toContain(`\${SHELL:-/bin/sh}`);
 	});
 
 	it("uses printf octal encoding for multiline and history-sensitive commands", () => {
