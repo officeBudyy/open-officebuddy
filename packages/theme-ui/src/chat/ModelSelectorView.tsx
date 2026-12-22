@@ -2,14 +2,23 @@ import { AnimatePresence, motion } from "motion/react";
 import type { ChangeEvent, JSX, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@astravia-org/ui/utils";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@astravia-org/ui/dropdown-menu";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@astravia-org/ui/dropdown-menu";
 import { ThemeSurface } from "../appearance/ThemeSurface";
 import { MultiplierTag } from "../shared/MultiplierTag";
 import { ProviderIcon } from "../shared/provider-icon";
 import { ModelSelectorTrigger } from "./ModelSelectorTrigger";
 
 /**
- * 模型选择器的视图层：搜索、按 provider 分组、推理档位子菜单、云端/默认/视觉徽章。
+ * 模型选择器的视图层：搜索、按 provider 分组、推理档位、云端/默认/视觉徽章。
  *
  * 纯展示——模型从哪来、选中后写到哪、文案怎么翻译，全部由调用方通过 props 决定。
  * 宿主的输入栏用它，插件（看板等）经 `@astravia-org/theme-ui/plugin-ui` 用的也是同一个，
@@ -113,9 +122,9 @@ export function ModelSelectorView({
 	onOpenChange,
 }: ModelSelectorViewProps): JSX.Element {
 	const [open, setOpen] = useState(false);
-	const [reasoningOpen, setReasoningOpen] = useState(false);
 	const [searchQuery, setSearchQuery] = useState("");
 	const searchInputRef = useRef<HTMLInputElement>(null);
+	const reasoningGroupRef = useRef<HTMLDivElement>(null);
 	const modelListRef = useRef<HTMLDivElement>(null);
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const portalContainer = open
@@ -144,10 +153,7 @@ export function ModelSelectorView({
 	const handleOpenChange = useCallback(
 		(nextOpen: boolean) => {
 			setOpen(nextOpen);
-			if (!nextOpen) {
-				setReasoningOpen(false);
-				setSearchQuery("");
-			}
+			if (!nextOpen) setSearchQuery("");
 			onOpenChange?.(nextOpen);
 		},
 		[onOpenChange],
@@ -177,8 +183,10 @@ export function ModelSelectorView({
 		event.stopPropagation();
 
 		if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-		const items = Array.from(modelListRef.current?.querySelectorAll<HTMLElement>(MODEL_ITEM_SELECTOR) ?? []);
-		const target = event.key === "ArrowDown" ? items[0] : items[items.length - 1];
+		const models = Array.from(modelListRef.current?.querySelectorAll<HTMLElement>(MODEL_ITEM_SELECTOR) ?? []);
+		const levels = reasoningGroupRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]');
+		const first = normalizeSearchValue(searchQuery) ? (models[0] ?? levels?.[0]) : (levels?.[0] ?? models[0]);
+		const target = event.key === "ArrowDown" ? first : (models.at(-1) ?? levels?.[levels.length - 1]);
 		if (!target) return;
 		event.preventDefault();
 		target.focus();
@@ -274,57 +282,29 @@ export function ModelSelectorView({
 									</div>
 									{menuLevels.length > 0 && (
 										<>
-											<DropdownMenuSub open={reasoningOpen} onOpenChange={setReasoningOpen}>
-												<DropdownMenuSubTrigger className={COMPACT_ITEM_CLASS}>
-													<span className="min-w-0 flex-1 truncate">{labels.reasoningHeader}</span>
-													{currentLevel && (
-														<span className="shrink-0 text-[11px] text-muted-foreground">
-															{labels.levelLabel(currentLevel)}
-														</span>
-													)}
-												</DropdownMenuSubTrigger>
-												<AnimatePresence>
-													{reasoningOpen && (
-														<DropdownMenuSubContent
-															forceMount
-															asChild
-															portalContainer={portalContainer}
-															className="min-w-[130px] overflow-visible bg-background p-0"
-															style={{ animation: "none" }}
+											<div className="relative shrink-0 overflow-hidden rounded-md">
+												<ThemeSurface slot="chat.modelSelectorReasoningMenu" />
+												<DropdownMenuLabel className={cn(COMPACT_LABEL_CLASS, "relative")}>
+													{labels.reasoningHeader}
+												</DropdownMenuLabel>
+												<DropdownMenuRadioGroup
+													ref={reasoningGroupRef}
+													aria-label={labels.reasoningHeader}
+													value={currentLevel}
+													onValueChange={onReasoningSelect}
+													className="relative grid max-h-28 grid-cols-2 gap-x-1 overflow-y-auto"
+												>
+													{menuLevels.map((level) => (
+														<DropdownMenuRadioItem
+															key={level}
+															value={level}
+															className={cn(COMPACT_ITEM_CLASS, "pr-7 data-[state=checked]:bg-accent/60")}
 														>
-															<motion.div
-																initial={{ opacity: 0, scale: 0.96, x: -6 }}
-																animate={{ opacity: 1, scale: 1, x: 0 }}
-																exit={{ opacity: 0, scale: 0.96, x: -6 }}
-																transition={{ duration: 0.1, ease: [0.16, 1, 0.3, 1] }}
-															>
-																<div className="relative overflow-visible rounded-[inherit]">
-																	<ThemeSurface slot="chat.modelSelectorReasoningMenu" />
-																	<div className="relative z-10 overflow-hidden rounded-[inherit] p-1">
-																		<DropdownMenuLabel className={COMPACT_LABEL_CLASS}>
-																			{labels.reasoningHeader}
-																		</DropdownMenuLabel>
-																		{menuLevels.map((level) => (
-																			<DropdownMenuItem
-																				key={level}
-																				className={COMPACT_ITEM_CLASS}
-																				onSelect={() => onReasoningSelect(level)}
-																			>
-																				<span className="min-w-0 flex-1 truncate">
-																					{labels.levelLabel(level)}
-																				</span>
-																				{level === currentLevel && (
-																					<span className="icon-[solar--check-circle-linear] h-3 w-3 shrink-0" />
-																				)}
-																			</DropdownMenuItem>
-																		))}
-																	</div>
-																</div>
-															</motion.div>
-														</DropdownMenuSubContent>
-													)}
-												</AnimatePresence>
-											</DropdownMenuSub>
+															<span className="min-w-0 truncate">{labels.levelLabel(level)}</span>
+														</DropdownMenuRadioItem>
+													))}
+												</DropdownMenuRadioGroup>
+											</div>
 											<DropdownMenuSeparator />
 										</>
 									)}

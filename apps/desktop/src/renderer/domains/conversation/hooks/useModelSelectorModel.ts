@@ -48,9 +48,7 @@ function fallbackOptionFromKey(key: string): ModelOption {
 }
 
 /**
- * Combined chat model + reasoning-level picker. The primary menu is the model list;
- * a "推理档位" entry at the top opens a hover submenu on the right to pick the level
- * (including "off" to disable thinking). Reasoning is per-model: each model remembers
+ * Combined chat model + reasoning-level picker. Reasoning is per-model: each model remembers
  * its last-chosen level (reasoningByModelAtom) and the value rides the prompt.
  */
 export function useModelSelectorModel({
@@ -78,26 +76,26 @@ export function useModelSelectorModel({
 	// 推理档位只认 catalog 中的真实配置，fallback option 不参与 resolve。
 	const resolved = useMemo(() => resolveReasoning(catalogOption), [catalogOption]);
 
-	// "off" (disable thinking) is always offered for reasoning-capable models, on top of
-	// the model's configured/preset levels. When the model explicitly includes "none",
-	// it replaces "off" so they never appear together in the dropdown.
 	const menuLevels = useMemo(() => {
 		if (!resolved) return [];
+		// Responses sends "off" as "none"; only advertise it if the model allows it.
+		if (catalogOption?.api === "openai-responses" && catalogOption.reasoningLevels?.length) {
+			return resolved.levels;
+		}
 		if (resolved.levels.includes("none")) {
 			return ["none", ...resolved.levels.filter((l) => l !== "none" && l !== "off")];
 		}
 		return ["off", ...resolved.levels.filter((l) => l !== "off")];
-	}, [resolved]);
-	const isValidLevel = useCallback(
-		(v: string) => v === "off" || v === "none" || (resolved?.levels.includes(v) ?? false),
-		[resolved],
-	);
+	}, [catalogOption, resolved]);
 
 	const currentLevel = useMemo(() => {
 		if (!selectedModel || !resolved) return undefined;
 		const remembered = scope ? scope.reasoning : reasoningByModel[selectedModel];
-		return remembered && isValidLevel(remembered) ? remembered : resolved.default;
-	}, [selectedModel, resolved, reasoningByModel, isValidLevel, scope]);
+		if (remembered && menuLevels.includes(remembered)) return remembered;
+		if (remembered === "off" && menuLevels.includes("none")) return "none";
+		if (remembered === "none" && menuLevels.includes("off")) return "off";
+		return resolved.default;
+	}, [selectedModel, resolved, reasoningByModel, menuLevels, scope]);
 
 	const levelLabel = useCallback(
 		(value: string) => t(`modelSelect.reasoningLevel.${value}`, { defaultValue: value }),
@@ -123,15 +121,13 @@ export function useModelSelectorModel({
 		setModelSupportsImages(catalogOption?.supportsImage ?? false);
 	}, [options.length, catalogOption, setModelSupportsImages]);
 
-	// Persist the effective default level for the selected model when none is remembered,
-	// so the prompt sender always has a value to send (per-model memory seeded with default).
+	// Keep the value read by the prompt sender valid after the model's available levels change.
 	useEffect(() => {
-		if (scope || !selectedModel || !resolved) return;
-		const remembered = reasoningByModel[selectedModel];
-		if (!remembered || !isValidLevel(remembered)) {
-			setReasoningByModel({ ...reasoningByModel, [selectedModel]: resolved.default });
+		if (scope || !selectedModel || !currentLevel) return;
+		if (reasoningByModel[selectedModel] !== currentLevel) {
+			setReasoningByModel({ ...reasoningByModel, [selectedModel]: currentLevel });
 		}
-	}, [selectedModel, resolved, reasoningByModel, setReasoningByModel, isValidLevel, scope]);
+	}, [selectedModel, currentLevel, reasoningByModel, setReasoningByModel, scope]);
 
 	const handleModelSelect = useCallback(
 		(key: string) => {

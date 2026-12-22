@@ -3,7 +3,7 @@ import type { ResponseCreateParamsStreaming } from "openai/resources/responses/r
 import type { Context, Model, Usage } from "../../types.js";
 import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "../github-copilot-headers.js";
 import { resolveProviderMaxRetries } from "../retry-policy.js";
-import { convertResponsesMessages, convertResponsesTools } from "./messages.js";
+import { convertResponsesMessages, convertResponsesTools, createResponsesToolNames } from "./messages.js";
 import type { OpenAIResponsesOptions } from "./options.js";
 
 const OPENAI_TOOL_CALL_PROVIDERS = new Set(["openai", "openai-codex", "opencode"]);
@@ -49,11 +49,12 @@ export function buildOpenAIResponsesParams(
 	model: Model<"openai-responses">,
 	context: Context,
 	options?: OpenAIResponsesOptions,
+	toolNames = createResponsesToolNames(context),
 ): ResponseCreateParamsStreaming {
 	const cacheRetention = resolveCacheRetention(options?.cacheRetention);
 	const params: ResponseCreateParamsStreaming = {
 		model: model.id,
-		input: convertResponsesMessages(model, context, OPENAI_TOOL_CALL_PROVIDERS),
+		input: convertResponsesMessages(model, context, OPENAI_TOOL_CALL_PROVIDERS, toolNames),
 		stream: true,
 		prompt_cache_key: cacheRetention === "none" ? undefined : (options?.promptCacheKey ?? options?.sessionId),
 		prompt_cache_retention: getPromptCacheRetention(model.baseUrl, cacheRetention),
@@ -63,7 +64,7 @@ export function buildOpenAIResponsesParams(
 	if (options?.maxTokens) params.max_output_tokens = options.maxTokens;
 	if (options?.temperature !== undefined) params.temperature = options.temperature;
 	if (options?.serviceTier !== undefined) params.service_tier = options.serviceTier;
-	if (context.tools) params.tools = convertResponsesTools(context.tools);
+	if (context.tools) params.tools = convertResponsesTools(context.tools, toolNames);
 
 	if (model.reasoning) {
 		const effort = !options?.reasoningEffort || options.reasoningEffort === "off" ? "none" : options.reasoningEffort;

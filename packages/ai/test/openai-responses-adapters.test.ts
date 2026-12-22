@@ -98,6 +98,77 @@ afterEach(() => {
 	FakeWebSocket.instances = [];
 });
 
+it("round-trips non-OpenAI tool names and replays the call with its result", async () => {
+	const tool = context.tools![0];
+	const originalName = "mcp_docs_v1.lookup";
+	const tools = [
+		...Array.from({ length: 38 }, (_, index) => ({ ...tool, name: `lookup_${index}` })),
+		{ ...tool, name: "mcp_docs_v1_lookup" },
+		{ ...tool, name: originalName },
+		{ ...tool, name: "mcp_docs_v1/lookup" },
+		{ ...tool, name: "文档".repeat(40) },
+	];
+	let providerName = "";
+	const validName = /^[a-zA-Z0-9_-]{1,64}$/;
+	const transport = createProviderTestTransport([
+		({ body }) => {
+			const sentTools = JSON.parse(body ?? "{}").tools as { name: string }[];
+			const names = sentTools.map(({ name }) => name);
+			const invalidIndex = names.findIndex((name) => !validName.test(name));
+			if (invalidIndex !== -1) {
+				return errorResponse(400, {
+					error: {
+						message: `Invalid 'tools[${invalidIndex}].name': string does not match pattern.`,
+						code: "invalid_value",
+						type: "invalid_request_error",
+					},
+				});
+			}
+			expect(names.slice(0, 39)).toEqual(tools.slice(0, 39).map(({ name }) => name));
+			expect(new Set(names).size).toBe(tools.length);
+			providerName = names[39];
+			return responsesSse(toolEvents(providerName));
+		},
+		responsesSse(textEvents()),
+	]);
+	const options = { apiKey: "test", fetch: transport.fetch };
+	const first = await openAIResponsesAdapter.stream({ model: openAIModel, context: { ...context, tools }, options });
+	const [events, assistant] = await Promise.all([collectEvents(first.events), first.result]);
+	expect(events.find(({ type }) => type === "toolcall_end")).toMatchObject({
+		toolCall: { id: "call-1|fc-1", name: originalName, arguments: { query: "test" } },
+	});
+	expect(assistant.content).toContainEqual(expect.objectContaining({ type: "toolCall", name: originalName }));
+
+	const followUp = await openAIResponsesAdapter.stream({
+		model: openAIModel,
+		context: {
+			...context,
+			tools: tools.filter(({ name }) => name !== originalName),
+			messages: [
+				...context.messages,
+				assistant,
+				{
+					role: "toolResult",
+					toolCallId: "call-1|fc-1",
+					toolName: originalName,
+					content: [{ type: "text", text: "found" }],
+					isError: false,
+					timestamp: 2,
+				},
+			],
+		},
+		options,
+	});
+	expect(textOf(await followUp.result)).toBe("hello");
+	expect(JSON.parse(transport.requests[1]?.body ?? "{}").input).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({ type: "function_call", name: providerName, call_id: "call-1" }),
+			{ type: "function_call_output", call_id: "call-1", output: "found" },
+		]),
+	);
+	expect(tools[39].name).toBe(originalName);
+});
+
 for (const fixture of fixtures) {
 	describe(`${fixture.api} native adapter`, () => {
 		it("streams text, usage, lifecycle, and request payload", async () => {
@@ -675,9 +746,9 @@ function textEvents(serviceTier?: string): unknown[] {
 	];
 }
 
-function toolEvents(): unknown[] {
+function toolEvents(name = "lookup"): unknown[] {
 	return [
-		toolAdded(0),
+		toolAdded(0, name),
 		{ type: "response.function_call_arguments.delta", output_index: 0, delta: '{"query":' },
 		{
 			type: "response.function_call_arguments.delta",
@@ -688,9 +759,9 @@ function toolEvents(): unknown[] {
 			type: "response.function_call_arguments.done",
 			output_index: 0,
 			arguments: '{"query":"test"}',
-			name: "lookup",
+			name,
 		},
-		toolDone(0),
+		toolDone(0, name),
 		completedEvent(),
 	];
 }
@@ -751,7 +822,7 @@ function messageDone(outputIndex: number, id: string, text: string): unknown {
 	};
 }
 
-function toolAdded(outputIndex: number): unknown {
+function toolAdded(outputIndex: number, name = "lookup"): unknown {
 	return {
 		type: "response.output_item.added",
 		output_index: outputIndex,
@@ -759,14 +830,14 @@ function toolAdded(outputIndex: number): unknown {
 			type: "function_call",
 			id: "fc-1",
 			call_id: "call-1",
-			name: "lookup",
+			name,
 			arguments: "",
 			status: "in_progress",
 		},
 	};
 }
 
-function toolDone(outputIndex: number): unknown {
+function toolDone(outputIndex: number, name = "lookup"): unknown {
 	return {
 		type: "response.output_item.done",
 		output_index: outputIndex,
@@ -774,7 +845,7 @@ function toolDone(outputIndex: number): unknown {
 			type: "function_call",
 			id: "fc-1",
 			call_id: "call-1",
-			name: "lookup",
+			name,
 			arguments: '{"query":"test"}',
 			status: "completed",
 		},

@@ -19,6 +19,7 @@ import type { Context, Model, StreamOptions } from "../../types.js";
 import { normalizeOpenAISdkError } from "../sdk-connection-errors.js";
 import type { ResponsesEventSink } from "./events.js";
 import { processResponsesStream } from "./events.js";
+import { createResponsesToolNames } from "./messages.js";
 import type { OpenAIResponsesOptions } from "./options.js";
 import {
 	applyServiceTierPricing,
@@ -61,11 +62,13 @@ export const openAIResponsesAdapter = createResponsesAdapter<"openai-responses",
 			options?.apiKey || getEnvApiKey(model.provider),
 			"OpenAI API key is required. Set OPENAI_API_KEY environment variable or pass it as an argument.",
 		);
-		const params = buildOpenAIResponsesParams(model, context, options);
+		const toolNames = createResponsesToolNames(context);
+		const params = buildOpenAIResponsesParams(model, context, options, toolNames);
 		options?.onPayload?.(params);
 		const streamOptions = {
 			serviceTier: options?.serviceTier,
 			applyServiceTierPricing,
+			fromProviderToolName: toolNames.fromProviderToolName,
 		};
 
 		const transport = options?.transport ?? "sse";

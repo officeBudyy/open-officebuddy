@@ -14,10 +14,60 @@ import { transformMessages } from "../transform-messages.js";
 
 export interface ConvertResponsesMessagesOptions {
 	includeSystemPrompt?: boolean;
+	toProviderToolName?: (name: string) => string;
 }
 
 export interface ConvertResponsesToolsOptions {
 	strict?: boolean | null;
+	toProviderToolName?: (name: string) => string;
+}
+
+const MAX_TOOL_NAME_LENGTH = 64;
+const INVALID_TOOL_NAME_CHARACTER = /[^a-zA-Z0-9_-]/;
+
+export function createResponsesToolNames(context: Context): {
+	toProviderToolName(name: string): string;
+	fromProviderToolName(name: string): string;
+} {
+	const activeNames = new Set(context.tools?.map(({ name }) => name));
+	const names = new Set(activeNames);
+	for (const message of context.messages) {
+		if (message.role !== "assistant") continue;
+		for (const block of message.content) {
+			if (block.type === "toolCall") names.add(block.name);
+		}
+	}
+
+	const usedNames = new Set<string>();
+	const namesToAlias: string[] = [];
+	for (const name of names) {
+		if (name.length > 0 && name.length <= MAX_TOOL_NAME_LENGTH && !INVALID_TOOL_NAME_CHARACTER.test(name)) {
+			usedNames.add(name);
+		} else {
+			namesToAlias.push(name);
+		}
+	}
+
+	// Reserve names already valid on the wire, and keep aliases stable across tool list reordering.
+	const aliases = new Map<string, string>();
+	const originals = new Map<string, string>();
+	for (const name of namesToAlias.sort()) {
+		const stem = name.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40) || "tool";
+		const base = `${stem}_${shortHash(name)}`;
+		let alias = base;
+		for (let index = 2; usedNames.has(alias); index++) {
+			const suffix = `_${index}`;
+			alias = `${base.slice(0, MAX_TOOL_NAME_LENGTH - suffix.length)}${suffix}`;
+		}
+		usedNames.add(alias);
+		aliases.set(name, alias);
+		if (activeNames.has(name)) originals.set(alias, name);
+	}
+
+	return {
+		toProviderToolName: (name) => aliases.get(name) ?? name,
+		fromProviderToolName: (name) => originals.get(name) ?? name,
+	};
 }
 
 export function convertResponsesMessages<TApi extends Api>(
@@ -71,7 +121,7 @@ export function convertResponsesMessages<TApi extends Api>(
 						type: "function_call",
 						id: itemId,
 						call_id: callId,
-						name: block.name,
+						name: options?.toProviderToolName?.(block.name) ?? block.name,
 						arguments: JSON.stringify(block.arguments),
 					});
 				}
@@ -90,7 +140,7 @@ export function convertResponsesTools(tools: Tool[], options?: ConvertResponsesT
 	const strict = options?.strict === undefined ? false : options.strict;
 	return tools.map((tool) => ({
 		type: "function",
-		name: tool.name,
+		name: options?.toProviderToolName?.(tool.name) ?? tool.name,
 		description: tool.description,
 		parameters: tool.parameters as OpenAI.FunctionParameters,
 		strict,

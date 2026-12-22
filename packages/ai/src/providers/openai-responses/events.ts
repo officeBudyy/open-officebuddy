@@ -19,6 +19,7 @@ import { validateResponsesStreamEvent } from "./response-schema.js";
 
 export interface OpenAIResponsesStreamOptions {
 	serviceTier?: ResponseCreateParamsStreaming["service_tier"];
+	fromProviderToolName?: (name: string) => string;
 	applyServiceTierPricing?: (
 		usage: Usage,
 		serviceTier: ResponseCreateParamsStreaming["service_tier"] | undefined,
@@ -96,7 +97,7 @@ export async function processResponsesStream<TApi extends Api>(
 				const block: ToolCall = {
 					type: "toolCall",
 					id: `${item.call_id}|${item.id}`,
-					name: item.name,
+					name: options?.fromProviderToolName?.(item.name) ?? item.name,
 					arguments: parseStreamingJson(item.arguments || ""),
 				};
 				output.content.push(block);
@@ -157,7 +158,7 @@ export async function processResponsesStream<TApi extends Api>(
 			block.arguments = parseStreamingJson(event.arguments);
 		} else if (event.type === "response.output_item.done") {
 			const state = itemTracker.take(event);
-			finalizeOutputItem(event, state, output, stream, model);
+			finalizeOutputItem(event, state, output, stream, model, options?.fromProviderToolName);
 		} else if (event.type === "response.completed" || event.type === "response.incomplete") {
 			if (itemTracker.size > 0) {
 				throw protocolError(model, "Response completed with unfinished output items", {
@@ -193,6 +194,7 @@ function finalizeOutputItem<TApi extends Api>(
 	output: AssistantMessage,
 	stream: ResponsesEventSink,
 	model: Model<TApi>,
+	fromProviderToolName?: (name: string) => string,
 ): void {
 	const item = event.item;
 	if (item.type === "reasoning" && state.kind === "reasoning") {
@@ -219,7 +221,7 @@ function finalizeOutputItem<TApi extends Api>(
 		const toolCall: ToolCall = {
 			type: "toolCall",
 			id: `${item.call_id}|${item.id}`,
-			name: item.name,
+			name: fromProviderToolName?.(item.name) ?? item.name,
 			arguments: parseStreamingJson(state.partialJson || item.arguments || "{}"),
 		};
 		output.content[state.blockIndex] = toolCall;

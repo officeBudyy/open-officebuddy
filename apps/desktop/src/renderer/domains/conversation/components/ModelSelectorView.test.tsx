@@ -3,7 +3,20 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ModelSelectorView, type ModelSelectorViewProps } from "@astravia-org/theme-ui/chat";
 import { DetailDrawer } from "@astravia-org/theme-ui/overlays";
+import { localModelsConfigAtom, reasoningByModelAtom, selectedModelAtom } from "@shared/store/atoms";
+import type * as ModelCatalog from "@shared/store/model-catalog";
+import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useModelSelectorModel } from "../hooks/useModelSelectorModel";
+
+vi.mock("react-i18next", () => ({
+	useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
+}));
+
+vi.mock("@shared/store/model-catalog", async (importOriginal) => {
+	const original = await importOriginal<typeof ModelCatalog>();
+	return { ...original, modelCatalog: { ...original.modelCatalog, revalidate: vi.fn(async () => undefined) } };
+});
 
 class ResizeObserverStub {
 	observe(): void {}
@@ -42,10 +55,71 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	localStorage.clear();
 	vi.unstubAllGlobals();
 });
 
 describe("ModelSelectorView", () => {
+	it("selects an imported model's effort directly in the chat model menu with the keyboard or pointer", async () => {
+		const user = userEvent.setup();
+		const store = createStore();
+		const luna = "gateway/gpt-6-luna";
+		const sol = "gateway/gpt-6.2-sol";
+		store.set(selectedModelAtom, luna);
+		store.set(reasoningByModelAtom, { [sol]: "off" });
+		store.set(localModelsConfigAtom, {
+			providers: {
+				gateway: {
+					api: "openai-responses",
+					models: [
+						{
+							id: "gpt-6-luna",
+							reasoning: true,
+							reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
+						},
+						{
+							id: "gpt-6.2-sol",
+							reasoning: true,
+							reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
+						},
+					],
+				},
+			},
+		});
+		function ChatModelSelector() {
+			const { viewProps } = useModelSelectorModel({ updateActiveSession: false });
+			return <ModelSelectorView {...viewProps} labels={labels} />;
+		}
+		render(
+			<Provider store={store}>
+				<ChatModelSelector />
+			</Provider>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "gpt-6-luna none" }));
+		const search = await screen.findByRole("searchbox", { name: "Search models" });
+		await waitFor(() => expect(document.activeElement).toBe(search));
+		const none = screen.getByRole("menuitemradio", { name: "none", checked: true });
+		await user.keyboard("{ArrowDown}");
+		expect(document.activeElement).toBe(none);
+		await user.keyboard("{ArrowDown}{Enter}");
+		expect(store.get(reasoningByModelAtom)[luna]).toBe("low");
+
+		await user.click(screen.getByRole("button", { name: "gpt-6-luna low" }));
+		await user.click(await screen.findByRole("menuitem", { name: "gpt-6.2-sol" }));
+		await user.click(screen.getByRole("button", { name: "gpt-6.2-sol low" }));
+		expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual([
+			"low",
+			"medium",
+			"high",
+			"xhigh",
+			"max",
+		]);
+		await user.click(screen.getByRole("menuitemradio", { name: "max" }));
+		expect(store.get(reasoningByModelAtom)).toMatchObject({ [luna]: "low", [sol]: "max" });
+		expect(screen.getByRole("button", { name: "gpt-6.2-sol max" })).toBeTruthy();
+	});
+
 	it("opens, searches and selects without locking the surrounding document", async () => {
 		const user = userEvent.setup();
 		const onModelSelect = vi.fn();
